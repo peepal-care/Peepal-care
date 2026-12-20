@@ -730,6 +730,24 @@ export function sanitizeTelHref(phone: string): string {
   return `tel:${cleaned}`;
 }
 
+export const SUPPORT_PHONE_DISPLAY = '+91 81474 84242';
+export const SUPPORT_PHONE_TEL = 'tel:+918147484242';
+export const SUPPORT_WHATSAPP_NUMBER = '918147484242';
+
+export function buildEmergencyWhatsAppHref(details?: {
+  ticketNo?: string;
+  customerName?: string;
+  siteAddress?: string;
+  message?: string;
+}): string {
+  const lines = ['EMERGENCY — Peepal Elevators lift help needed.'];
+  if (details?.ticketNo) lines.push(`Ticket: ${details.ticketNo}`);
+  if (details?.customerName?.trim()) lines.push(`Name: ${details.customerName.trim()}`);
+  if (details?.siteAddress?.trim()) lines.push(`Address: ${details.siteAddress.trim()}`);
+  if (details?.message?.trim()) lines.push(`Details: ${details.message.trim()}`);
+  return `https://wa.me/${SUPPORT_WHATSAPP_NUMBER}?text=${encodeURIComponent(lines.join('\n'))}`;
+}
+
 export function createInitialStages(): ProjectStage[] {
   const today = todayISODate();
   return PROJECT_STAGES.map((name, index) => ({

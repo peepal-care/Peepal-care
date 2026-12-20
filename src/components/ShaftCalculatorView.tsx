@@ -8,6 +8,11 @@ import {
   ClipboardCheck,
   Check,
   X,
+  ExternalLink,
+  Mail,
+  MapPin,
+  Phone,
+  ShieldCheck,
 } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
@@ -26,6 +31,8 @@ import {
   LiftTypeConfig,
   SAMPLE_CLEARANCES,
   SAMPLE_LIFT_TYPES,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_PHONE_TEL,
   ShaftCalculatorSettings,
   formatCapacityLabel,
   formatNumberIN,
@@ -480,6 +487,167 @@ export const ShaftCalculatorView: React.FC<ShaftCalculatorViewProps> = ({
           </div>
         </section>
       </div>
+
+      {/* Peepal Elevators — Home Lift Series & Experience Centre (from peepalelevators.com) */}
+      <section
+        aria-label="About Peepal Elevators"
+        className="rounded-[16px] bg-[#001670] border border-[rgba(242,195,110,0.25)] p-5 sm:p-6 space-y-6"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3 border-b border-[rgba(242,195,110,0.18)] pb-4">
+          <div>
+            <p className="text-xs font-medium text-[#F2C36E]">Peepal Elevators · A venture of Peepal Group</p>
+            <h2 className="font-display text-2xl sm:text-3xl font-bold text-[#F4EEDF] mt-0.5">
+              Home lift series &amp; specifications
+            </h2>
+            <p className="text-sm text-[#B9C1DC] mt-1 max-w-2xl">
+              Bespoke residential lifts for villas, duplexes, and bungalows — built for quiet rides, shallow pits, and single-phase 230 V home power.
+            </p>
+          </div>
+          <a
+            href="https://peepalelevators.com/"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[44px] px-4 py-2 rounded-[10px] bg-[#001A80] border border-[rgba(242,195,110,0.3)] hover:border-[#F2C36E] text-sm font-medium text-[#F2C36E] inline-flex items-center gap-2 whitespace-nowrap self-start sm:self-auto"
+          >
+            <span>peepalelevators.com</span>
+            <ExternalLink className="w-4 h-4 shrink-0" aria-hidden="true" />
+          </a>
+        </div>
+
+        {/* 3 core residential series */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="rounded-[14px] bg-[#000B3F]/65 border border-[rgba(242,195,110,0.22)] p-4 space-y-2.5">
+            <div>
+              <div className="text-xs text-[#F2C36E] font-medium">Panoramic flagship</div>
+              <h3 className="font-display text-xl font-bold text-[#F4EEDF] mt-0.5">QT Series</h3>
+              <p className="text-xs text-[#B9C1DC]">Gearless direct-drive · Full-glass cabin</p>
+            </div>
+            <ul className="text-xs text-[#F4EEDF]/90 space-y-1.5 pt-2 border-t border-[rgba(242,195,110,0.14)]">
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Capacity</span>
+                <span className="tabular-nums font-medium">320 kg (4 persons)</span>
+              </li>
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Speed / Noise</span>
+                <span className="tabular-nums font-medium">0.30 m/s · &lt;50 dB</span>
+              </li>
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Travel / Stops</span>
+                <span className="tabular-nums font-medium">Up to 18 m · 6 stops</span>
+              </li>
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Pit / Headroom</span>
+                <span className="tabular-nums font-medium">From 50 mm / 2,400 mm</span>
+              </li>
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Doors</span>
+                <span className="font-medium text-right">Auto centre-opening glass</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="rounded-[14px] bg-[#000B3F]/65 border border-[rgba(242,195,110,0.22)] p-4 space-y-2.5">
+            <div>
+              <div className="text-xs text-[#F2C36E] font-medium">Home MRL</div>
+              <h3 className="font-display text-xl font-bold text-[#F4EEDF] mt-0.5">R408 Series</h3>
+              <p className="text-xs text-[#B9C1DC]">Rope-drive residential lift</p>
+            </div>
+            <ul className="text-xs text-[#F4EEDF]/90 space-y-1.5 pt-2 border-t border-[rgba(242,195,110,0.14)]">
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Drive</span>
+                <span className="font-medium">Gearless rope-drive</span>
+              </li>
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Speed</span>
+                <span className="tabular-nums font-medium">0.40 m/s</span>
+              </li>
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Max travel</span>
+                <span className="tabular-nums font-medium">Up to 21 m</span>
+              </li>
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Stops</span>
+                <span className="tabular-nums font-medium">Up to 7 stops</span>
+              </li>
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Power</span>
+                <span className="tabular-nums font-medium">Single-phase 230 V, 50 Hz</span>
+              </li>
+            </ul>
+          </div>
+
+          <div className="rounded-[14px] bg-[#000B3F]/65 border border-[rgba(242,195,110,0.22)] p-4 space-y-2.5">
+            <div>
+              <div className="text-xs text-[#F2C36E] font-medium">Home MRL</div>
+              <h3 className="font-display text-xl font-bold text-[#F4EEDF] mt-0.5">B408 Series</h3>
+              <p className="text-xs text-[#B9C1DC]">Belt-drive residential lift</p>
+            </div>
+            <ul className="text-xs text-[#F4EEDF]/90 space-y-1.5 pt-2 border-t border-[rgba(242,195,110,0.14)]">
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Capacity</span>
+                <span className="tabular-nums font-medium">400 kg (5 persons)</span>
+              </li>
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Speed</span>
+                <span className="tabular-nums font-medium">0.40 m/s</span>
+              </li>
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Max travel</span>
+                <span className="tabular-nums font-medium">Up to 24 m</span>
+              </li>
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Stops</span>
+                <span className="tabular-nums font-medium">Up to 8 stops</span>
+              </li>
+              <li className="flex justify-between gap-2">
+                <span className="text-[#B9C1DC]">Power</span>
+                <span className="tabular-nums font-medium">Single-phase 230 V, 50 Hz</span>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        {/* Safety & warranty + Experience Centre */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 pt-2">
+          <div className="lg:col-span-6 rounded-[12px] bg-[#001A80]/70 border border-[rgba(242,195,110,0.18)] p-4 flex items-start gap-3">
+            <ShieldCheck className="w-5 h-5 text-[#6FD9A0] shrink-0 mt-0.5" aria-hidden="true" />
+            <div className="space-y-1 text-xs leading-relaxed">
+              <div className="text-sm font-medium text-[#F4EEDF]">Safety, power &amp; warranty</div>
+              <p className="text-[#B9C1DC]">
+                Single-phase 230 V residential power, automatic emergency lowering with battery backup, door sensors, overload protection, two-way communication &amp; IoT diagnostics, and up to 5 years warranty under an extended plan.
+              </p>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 rounded-[12px] bg-[#001A80]/70 border border-[rgba(242,195,110,0.18)] p-4 space-y-2.5 text-xs">
+            <div className="flex items-start gap-2.5">
+              <MapPin className="w-4 h-4 text-[#F2C36E] shrink-0 mt-0.5" aria-hidden="true" />
+              <div>
+                <div className="text-sm font-medium text-[#F4EEDF]">Experience Centre · Bengaluru</div>
+                <p className="text-[#B9C1DC] mt-0.5 leading-relaxed">
+                  11th Floor, Prestige Tech Park, Platina 2, Outer Ring Rd, Kadubeesanahalli, Bengaluru, Karnataka 560103 · Mon–Sat, 10:00 AM – 6:00 PM
+                </p>
+              </div>
+            </div>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1">
+              <a
+                href={SUPPORT_PHONE_TEL}
+                className="inline-flex items-center gap-1.5 text-[#F2C36E] hover:underline font-medium min-h-[36px] tabular-nums"
+              >
+                <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+                <span>{SUPPORT_PHONE_DISPLAY}</span>
+              </a>
+              <a
+                href="mailto:info@peepalelevators.com"
+                className="inline-flex items-center gap-1.5 text-[#F4EEDF] hover:text-[#F2C36E] hover:underline min-h-[36px]"
+              >
+                <Mail className="w-3.5 h-3.5 text-[#F2C36E]" aria-hidden="true" />
+                <span>info@peepalelevators.com</span>
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
 
       {/* Admin-only Calculator settings modal */}
       {isAdmin && settingsOpen && (

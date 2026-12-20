@@ -10,12 +10,15 @@ import {
   serverTimestamp,
   updateDoc,
 } from 'firebase/firestore';
-import { AlertTriangle, Check, Send, Star, X } from 'lucide-react';
+import { AlertTriangle, Check, MessageCircle, Phone, Send, Star, X } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   LIMITS,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_PHONE_TEL,
   Ticket,
   TicketComment,
+  buildEmergencyWhatsAppHref,
   formatDateTimeIN,
   isOpenStatus,
 } from '../types';
@@ -181,9 +184,34 @@ export const CustomerTicketModal: React.FC<CustomerTicketModalProps> = ({
           )}
 
           {ticket.priority === 'Emergency' && open && (
-            <div className="flex items-start gap-2.5 p-3.5 rounded-[10px] bg-[#FF7A6B]/14 border border-[#FF7A6B]/45 text-[#FF7A6B] text-xs leading-relaxed">
-              <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>Please stay calm and do not force the lift doors open.</span>
+            <div className="p-3.5 rounded-[12px] bg-[#FF7A6B]/14 border border-[#FF7A6B]/45 space-y-3">
+              <div className="flex items-start gap-2.5 text-[#FF7A6B] text-xs leading-relaxed">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>Please stay calm and do not force the lift doors open.</span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <a
+                  href={SUPPORT_PHONE_TEL}
+                  className="min-h-[44px] px-3.5 py-2 rounded-[10px] bg-[#FF7A6B] text-[#000B3F] font-semibold text-xs inline-flex items-center justify-center gap-2 hover:bg-[#ff9083] transition-colors"
+                >
+                  <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="tabular-nums">Call {SUPPORT_PHONE_DISPLAY}</span>
+                </a>
+                <a
+                  href={buildEmergencyWhatsAppHref({
+                    ticketNo: ticket.ticketNo,
+                    customerName: ticket.customerName,
+                    siteAddress: ticket.siteAddress,
+                    message: ticket.description,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] px-3.5 py-2 rounded-[10px] bg-[#6FD9A0] text-[#000B3F] font-semibold text-xs inline-flex items-center justify-center gap-2 hover:bg-[#84e1af] transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Emergency WhatsApp</span>
+                </a>
+              </div>
             </div>
           )}
 

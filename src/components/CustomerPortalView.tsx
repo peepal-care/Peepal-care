@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   addDoc,
   collection,
@@ -12,6 +12,8 @@ import {
   DoorOpen,
   FileText,
   HelpCircle,
+  MessageCircle,
+  Phone,
   Wrench,
   ChevronRight,
 } from 'lucide-react';
@@ -19,9 +21,12 @@ import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
   LIMITS,
   PRIORITY_SLA_HOURS,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_PHONE_TEL,
   Ticket,
   TicketCategory,
   TicketPriority,
+  buildEmergencyWhatsAppHref,
   formatDateTimeIN,
   isOpenStatus,
   isValidPhoneRequired,
@@ -34,6 +39,8 @@ interface CustomerPortalViewProps {
   tickets: Ticket[];
   currentUser: { uid: string; name: string; email: string } | null;
   onOpenTicket: (ticketId: string) => void;
+  prefillSurveySummary?: string;
+  onClearPrefill?: () => void;
 }
 
 interface LocalReceipt {
@@ -150,6 +157,8 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
   tickets,
   currentUser,
   onOpenTicket,
+  prefillSurveySummary,
+  onClearPrefill,
 }) => {
   const isGuest = !currentUser;
   const [selectedId, setSelectedId] = useState<string>(SIMPLE_ISSUES[2].id);
@@ -170,11 +179,27 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
     ticketNo: string;
     isEmergency: boolean;
     canOpenLive: boolean;
+    customerName: string;
+    siteAddress: string;
+    message: string;
   } | null>(null);
 
   const selectedIssue =
     SIMPLE_ISSUES.find((i) => i.id === selectedId) || SIMPLE_ISSUES[2];
   const minDate = todayISODate();
+
+  useEffect(() => {
+    if (!prefillSurveySummary) return;
+    setSubmitted(null);
+    setSelectedId('other');
+    setDescription(prefillSurveySummary.slice(0, LIMITS.description));
+    setError('');
+    onClearPrefill?.();
+    window.setTimeout(() => {
+      const formEl = document.getElementById('simple-request-form');
+      formEl?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }, 60);
+  }, [prefillSurveySummary, onClearPrefill]);
 
   const handleEmergencyPreset = () => {
     setSelectedId('stuck');
@@ -306,6 +331,9 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
         ticketNo,
         isEmergency: Boolean(selectedIssue.isEmergency),
         canOpenLive: Boolean(currentUser),
+        customerName: nameTrim,
+        siteAddress: addrTrim,
+        message: descTrim || selectedIssue.label,
       });
       setDescription('');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -340,13 +368,48 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
             </p>
           </div>
 
-          {submitted.isEmergency && (
-            <div className="text-left flex items-start gap-3 p-4 rounded-[12px] bg-[#FF7A6B]/14 border border-[#FF7A6B]/50 text-[#FF7A6B] text-sm leading-relaxed">
-              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
-              <span>
-                Please stay calm and do not force the doors open. Keep your phone line free.
-              </span>
+          {submitted.isEmergency ? (
+            <div className="text-left p-4 rounded-[12px] bg-[#FF7A6B]/14 border border-[#FF7A6B]/50 space-y-3">
+              <div className="flex items-start gap-3 text-[#FF7A6B] text-sm leading-relaxed">
+                <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+                <span>
+                  Please stay calm and do not force the doors open. Keep your phone line free or reach us right now:
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <a
+                  href={SUPPORT_PHONE_TEL}
+                  className="min-h-[44px] px-4 py-2.5 rounded-[10px] bg-[#FF7A6B] text-[#000B3F] font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#ff9083] transition-colors"
+                >
+                  <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span className="tabular-nums">Call {SUPPORT_PHONE_DISPLAY}</span>
+                </a>
+                <a
+                  href={buildEmergencyWhatsAppHref({
+                    ticketNo: submitted.ticketNo,
+                    customerName: submitted.customerName,
+                    siteAddress: submitted.siteAddress,
+                    message: submitted.message,
+                  })}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="min-h-[44px] px-4 py-2.5 rounded-[10px] bg-[#6FD9A0] text-[#000B3F] font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#84e1af] transition-colors"
+                >
+                  <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+                  <span>Emergency WhatsApp</span>
+                </a>
+              </div>
             </div>
+          ) : (
+            <p className="text-xs text-[#B9C1DC]">
+              Need us sooner? Call{' '}
+              <a
+                href={SUPPORT_PHONE_TEL}
+                className="text-[#F2C36E] font-semibold hover:underline tabular-nums"
+              >
+                {SUPPORT_PHONE_DISPLAY}
+              </a>
+            </p>
           )}
 
           {!submitted.canOpenLive && (
@@ -402,25 +465,52 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
         </p>
       </div>
 
-      {/* One-tap emergency strip */}
-      <button
-        type="button"
-        onClick={handleEmergencyPreset}
-        className="w-full text-left flex items-center justify-between gap-3 p-4 rounded-[12px] bg-[#FF7A6B]/12 border border-[#FF7A6B]/45 hover:bg-[#FF7A6B]/18 transition-colors cursor-pointer"
-      >
+      {/* Emergency helpline card: click to call, emergency WhatsApp, or prefill form */}
+      <div className="rounded-[12px] bg-[#FF7A6B]/12 border border-[#FF7A6B]/45 p-4 space-y-3">
         <div className="flex items-start gap-3">
           <AlertTriangle className="w-5 h-5 text-[#FF7A6B] shrink-0 mt-0.5" aria-hidden="true" />
-          <div>
+          <div className="min-w-0">
             <div className="text-sm font-semibold text-[#FF7A6B]">
               Someone stuck or lift unsafe?
             </div>
             <div className="text-xs text-[#F4EEDF]/85 mt-0.5">
-              Tap here for urgent help. Do not force the doors open.
+              Call or message us immediately on WhatsApp. Do not force the doors open.
             </div>
           </div>
         </div>
-        <ChevronRight className="w-4 h-4 text-[#FF7A6B] shrink-0" aria-hidden="true" />
-      </button>
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <a
+            href={SUPPORT_PHONE_TEL}
+            className="min-h-[44px] px-4 py-2.5 rounded-[10px] bg-[#FF7A6B] text-[#000B3F] font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#ff9083] transition-colors"
+          >
+            <Phone className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span className="tabular-nums">Call {SUPPORT_PHONE_DISPLAY}</span>
+          </a>
+          <a
+            href={buildEmergencyWhatsAppHref({
+              customerName,
+              siteAddress,
+              message: description,
+            })}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="min-h-[44px] px-4 py-2.5 rounded-[10px] bg-[#6FD9A0] text-[#000B3F] font-semibold text-sm inline-flex items-center justify-center gap-2 hover:bg-[#84e1af] transition-colors"
+          >
+            <MessageCircle className="w-4 h-4 shrink-0" aria-hidden="true" />
+            <span>Emergency WhatsApp</span>
+          </a>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleEmergencyPreset}
+          className="w-full min-h-[40px] px-3 py-1.5 rounded-[8px] border border-[#FF7A6B]/35 hover:bg-[#FF7A6B]/14 text-xs font-medium text-[#FF7A6B] inline-flex items-center justify-center gap-1 transition-colors cursor-pointer"
+        >
+          <span>Or log an emergency ticket below</span>
+          <ChevronRight className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        </button>
+      </div>
 
       {/* Single-screen ticket form */}
       <form

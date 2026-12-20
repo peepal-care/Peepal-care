@@ -22,6 +22,8 @@ import {
   WifiOff,
   ChevronDown,
   LogIn,
+  Phone,
+  MessageCircle,
 } from 'lucide-react';
 import {
   auth,
@@ -36,10 +38,13 @@ import {
 import {
   DEFAULT_CALCULATOR_SETTINGS,
   LIMITS,
+  SUPPORT_PHONE_DISPLAY,
+  SUPPORT_PHONE_TEL,
   ShaftCalculatorSettings,
   Ticket,
   UserProfile,
   UserRole,
+  buildEmergencyWhatsAppHref,
 } from './types';
 import { PeepalLogo } from './components/PeepalLogo';
 import { DashboardView } from './components/DashboardView';
@@ -85,6 +90,8 @@ export default function App() {
   const [notice, setNotice] = useState('');
   const [signingIn, setSigningIn] = useState(false);
   const [signInError, setSignInError] = useState('');
+  const [guestTab, setGuestTab] = useState<'support' | 'calculator'>('support');
+  const [guestSurveySummary, setGuestSurveySummary] = useState('');
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const userMenuRef = useRef<HTMLDivElement | null>(null);
@@ -382,9 +389,44 @@ export default function App() {
       <div className="min-h-screen bg-[#000B3F] text-[#F4EEDF] flex flex-col overflow-x-hidden">
         <header className="sticky top-0 z-30 bg-[#001670]/95 backdrop-blur-md border-b border-[rgba(242,195,110,0.25)]">
           <div className="max-w-[1320px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
-            <div className="shrink-0">
+            <button
+              type="button"
+              onClick={() => setGuestTab('support')}
+              className="text-left cursor-pointer rounded-[8px] shrink-0"
+              aria-label="Go to Raise a ticket"
+            >
               <PeepalLogo size="sm" />
-            </div>
+            </button>
+
+            {/* Desktop tabs (>= 860px) */}
+            <nav
+              aria-label="Customer navigation"
+              className="desktop-tabs hidden items-center gap-1"
+            >
+              <button
+                type="button"
+                onClick={() => setGuestTab('support')}
+                className={`min-h-[44px] px-3.5 py-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  guestTab === 'support'
+                    ? 'border-[#F2C36E] text-[#F2C36E]'
+                    : 'border-transparent text-[#B9C1DC] hover:text-[#F4EEDF]'
+                }`}
+              >
+                Raise a ticket
+              </button>
+              <button
+                type="button"
+                onClick={() => setGuestTab('calculator')}
+                className={`min-h-[44px] px-3.5 py-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                  guestTab === 'calculator'
+                    ? 'border-[#F2C36E] text-[#F2C36E]'
+                    : 'border-transparent text-[#B9C1DC] hover:text-[#F4EEDF]'
+                }`}
+              >
+                Shaft calculator
+              </button>
+            </nav>
+
             <button
               type="button"
               onClick={handleStaffSignIn}
@@ -408,17 +450,76 @@ export default function App() {
           )}
         </div>
 
-        <main className="pb-10 flex-1 max-w-[1320px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
-          <CustomerPortalView
-            tickets={[]}
-            currentUser={null}
-            onOpenTicket={() => {}}
-          />
+        <main className="main-content-pad flex-1 max-w-[1320px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+          {guestTab === 'support' ? (
+            <CustomerPortalView
+              tickets={[]}
+              currentUser={null}
+              onOpenTicket={() => {}}
+              prefillSurveySummary={guestSurveySummary}
+              onClearPrefill={() => setGuestSurveySummary('')}
+            />
+          ) : (
+            <ShaftCalculatorView
+              settings={DEFAULT_CALCULATOR_SETTINGS}
+              isAdmin={false}
+              currentUser={{ uid: '', name: '' }}
+              onRequestSurvey={(summary) => {
+                setGuestSurveySummary(summary);
+                setGuestTab('support');
+              }}
+            />
+          )}
         </main>
 
-        <footer className="border-t border-[rgba(242,195,110,0.14)] py-5 px-6 text-center text-xs text-[#B9C1DC]">
-          Peepal Elevators, Bengaluru · A venture of Peepal Group
+        <footer className="hidden min-[860px]:block border-t border-[rgba(242,195,110,0.14)] py-5 px-4 sm:px-6 text-center text-xs text-[#B9C1DC] space-y-2.5">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+            <a
+              href={SUPPORT_PHONE_TEL}
+              className="inline-flex items-center gap-1.5 text-[#F2C36E] hover:underline font-medium min-h-[44px] px-2 tabular-nums"
+            >
+              <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Call {SUPPORT_PHONE_DISPLAY}</span>
+            </a>
+            <a
+              href={buildEmergencyWhatsAppHref()}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 text-[#6FD9A0] hover:underline font-medium min-h-[44px] px-2"
+            >
+              <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+              <span>Emergency WhatsApp</span>
+            </a>
+          </div>
+          <div>Peepal Elevators, Bengaluru · A venture of Peepal Group</div>
         </footer>
+
+        {/* Mobile bottom tab bar (< 860px) */}
+        <nav
+          aria-label="Mobile customer navigation"
+          className="mobile-bottom-tabs hidden fixed bottom-0 inset-x-0 z-30 grid-cols-2 bg-[#001670]/98 backdrop-blur-md border-t border-[rgba(242,195,110,0.25)]"
+        >
+          <button
+            type="button"
+            onClick={() => setGuestTab('support')}
+            className={`min-h-[56px] flex flex-col items-center justify-center gap-1 px-2 text-[11px] font-medium cursor-pointer transition-colors ${
+              guestTab === 'support' ? 'text-[#F2C36E]' : 'text-[#B9C1DC]'
+            }`}
+          >
+            <Wrench className="w-5 h-5" aria-hidden="true" />
+            <span>Raise a ticket</span>
+          </button>
+          <button
+            type="button"
+            onClick={() => setGuestTab('calculator')}
+            className={`min-h-[56px] flex flex-col items-center justify-center gap-1 px-2 text-[11px] font-medium cursor-pointer transition-colors ${
+              guestTab === 'calculator' ? 'text-[#F2C36E]' : 'text-[#B9C1DC]'
+            }`}
+          >
+            <Ruler className="w-5 h-5" aria-hidden="true" />
+            <span>Shaft calculator</span>
+          </button>
+        </nav>
       </div>
     );
   }
@@ -677,8 +778,26 @@ export default function App() {
       </main>
 
       {/* Subtle footer */}
-      <footer className={`${isStaff ? 'hidden min-[860px]:block' : 'block'} border-t border-[rgba(242,195,110,0.14)] py-5 px-6 text-center text-xs text-[#B9C1DC]`}>
-        Peepal Elevators, Bengaluru · A venture of Peepal Group
+      <footer className={`${isStaff ? 'hidden min-[860px]:block' : 'block'} border-t border-[rgba(242,195,110,0.14)] py-5 px-4 sm:px-6 text-center text-xs text-[#B9C1DC] space-y-2`}>
+        <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-2">
+          <a
+            href={SUPPORT_PHONE_TEL}
+            className="inline-flex items-center gap-1.5 text-[#F2C36E] hover:underline font-medium min-h-[44px] px-2 tabular-nums"
+          >
+            <Phone className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Call {SUPPORT_PHONE_DISPLAY}</span>
+          </a>
+          <a
+            href={buildEmergencyWhatsAppHref()}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1.5 text-[#6FD9A0] hover:underline font-medium min-h-[44px] px-2"
+          >
+            <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>Emergency WhatsApp</span>
+          </a>
+        </div>
+        <div>Peepal Elevators, Bengaluru · A venture of Peepal Group</div>
       </footer>
 
       {/* Mobile bottom tab bar (< 860px) — staff only */}
