@@ -9,7 +9,11 @@ import {
 import { AlertTriangle, X } from 'lucide-react';
 import { db, handleFirestoreError, OperationType } from '../lib/firebase';
 import {
+  FLOOR_LEVEL_OPTIONS,
+  ISSUE_GUIDES,
+  LIFT_USABILITY_OPTIONS,
   LIMITS,
+  LiftUsability,
   PRIORITY_SLA_HOURS,
   Project,
   TICKET_CATEGORIES,
@@ -59,6 +63,10 @@ export const TicketFormModal: React.FC<TicketFormModalProps> = ({
   const [preferredDate, setPreferredDate] = useState('');
   const [preferredTimeSlot, setPreferredTimeSlot] = useState<TimeSlot>('Any time');
   const [technician, setTechnician] = useState('');
+  const [symptoms, setSymptoms] = useState<string[]>([]);
+  const [floorLevel, setFloorLevel] = useState('');
+  const [liftUsable, setLiftUsable] = useState<LiftUsability | ''>('');
+  const [errorCode, setErrorCode] = useState('');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
 
@@ -76,6 +84,10 @@ export const TicketFormModal: React.FC<TicketFormModalProps> = ({
     setPreferredDate('');
     setPreferredTimeSlot('Any time');
     setTechnician('');
+    setSymptoms([]);
+    setFloorLevel('');
+    setLiftUsable('');
+    setErrorCode('');
 
     if (prefill?.projectId) {
       const matched = projects.find((p) => p.id === prefill.projectId);
@@ -164,6 +176,12 @@ export const TicketFormModal: React.FC<TicketFormModalProps> = ({
         status: initialStatus,
         rating: 0,
         slaHours,
+        symptoms: symptoms.map((s) => s.slice(0, 60)).slice(0, 10),
+        floorLevel: floorLevel.slice(0, LIMITS.floorLevel),
+        liftUsable,
+        personStuck: symptoms.includes('Person inside lift'),
+        errorCode: errorCode.trim().slice(0, LIMITS.errorCode),
+        source: 'Staff desk',
         createdAt: serverTimestamp(),
         createdByUid: currentUser.uid,
         createdByName: currentUser.name.slice(0, LIMITS.displayName),
@@ -353,11 +371,102 @@ export const TicketFormModal: React.FC<TicketFormModalProps> = ({
           )}
 
           <div>
+            <div className="text-xs font-medium text-[#B9C1DC] mb-1.5">
+              Quick symptoms (optional)
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {Array.from(
+                new Set(
+                  ISSUE_GUIDES.filter((g) => g.category === category).flatMap((g) => g.symptoms)
+                )
+              )
+                .slice(0, 12)
+                .map((sym) => {
+                  const active = symptoms.includes(sym);
+                  return (
+                    <button
+                      key={sym}
+                      type="button"
+                      onClick={() => {
+                        setSymptoms((prev) =>
+                          prev.includes(sym)
+                            ? prev.filter((s) => s !== sym)
+                            : [...prev, sym].slice(0, 10)
+                        );
+                        if (sym === 'Person inside lift' && !active) {
+                          setPriority('Emergency');
+                          setLiftUsable('Completely stopped');
+                        }
+                      }}
+                      className={`min-h-[36px] px-3 py-1 rounded-[8px] border text-xs transition-colors cursor-pointer ${
+                        active
+                          ? 'bg-[#F2C36E] text-[#000B3F] border-[#F2C36E] font-medium'
+                          : 'bg-[#000B3F] text-[#F4EEDF] border-[rgba(242,195,110,0.22)] hover:border-[#F2C36E]'
+                      }`}
+                    >
+                      {sym}
+                    </button>
+                  );
+                })}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div>
+              <label className="block text-xs font-medium text-[#B9C1DC] mb-1.5">
+                Floor affected
+              </label>
+              <select
+                value={floorLevel}
+                onChange={(e) => setFloorLevel(e.target.value)}
+                className="w-full min-h-[44px] px-3 py-2 rounded-[10px] bg-[#000B3F] border border-[rgba(242,195,110,0.25)] text-[#F4EEDF] text-sm"
+              >
+                <option value="">Optional</option>
+                {FLOOR_LEVEL_OPTIONS.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#B9C1DC] mb-1.5">
+                Lift status
+              </label>
+              <select
+                value={liftUsable}
+                onChange={(e) => setLiftUsable(e.target.value as LiftUsability | '')}
+                className="w-full min-h-[44px] px-3 py-2 rounded-[10px] bg-[#000B3F] border border-[rgba(242,195,110,0.25)] text-[#F4EEDF] text-sm"
+              >
+                <option value="">Optional</option>
+                {LIFT_USABILITY_OPTIONS.map((opt) => (
+                  <option key={opt} value={opt}>
+                    {opt}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="block text-xs font-medium text-[#B9C1DC] mb-1.5">
+                Error code
+              </label>
+              <input
+                type="text"
+                maxLength={LIMITS.errorCode}
+                value={errorCode}
+                onChange={(e) => setErrorCode(e.target.value)}
+                placeholder="e.g. E04"
+                className="w-full min-h-[44px] px-3.5 py-2 rounded-[10px] bg-[#000B3F] border border-[rgba(242,195,110,0.25)] text-[#F4EEDF] placeholder:text-[#B9C1DC]/60 text-sm"
+              />
+            </div>
+          </div>
+
+          <div>
             <label className="block text-xs font-medium text-[#B9C1DC] mb-1.5">
               Issue description
             </label>
             <textarea
-              rows={4}
+              rows={3}
               maxLength={LIMITS.description}
               value={description}
               onChange={(e) => setDescription(e.target.value)}

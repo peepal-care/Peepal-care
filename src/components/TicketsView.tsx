@@ -54,6 +54,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({
   const handleExportCsv = () => {
     const headers = [
       'Ticket No',
+      'Source',
       'Customer',
       'Phone',
       'Linked Project',
@@ -61,6 +62,10 @@ export const TicketsView: React.FC<TicketsViewProps> = ({
       'Category',
       'Priority',
       'Status',
+      'Floor Level',
+      'Lift Status',
+      'Error Code',
+      'Symptoms',
       'SLA Hours',
       'Technician',
       'Preferred Date',
@@ -73,6 +78,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({
     const rows = tickets.map((t) =>
       [
         t.ticketNo,
+        t.source || 'Staff desk',
         t.customerName,
         t.phone,
         t.projectCode,
@@ -80,6 +86,10 @@ export const TicketsView: React.FC<TicketsViewProps> = ({
         t.category,
         t.priority,
         t.status,
+        t.floorLevel || '',
+        t.liftUsable || '',
+        t.errorCode || '',
+        (t.symptoms || []).join('; '),
         t.slaHours,
         t.technician || 'Unassigned',
         t.preferredDate,
@@ -263,6 +273,12 @@ export const TicketsView: React.FC<TicketsViewProps> = ({
                         {ticket.status}
                       </span>
                       <span className="text-[#B9C1DC]">{ticket.category}</span>
+                      {ticket.source === 'Customer portal' && (
+                        <span className="text-[#F2C36E]">· Customer portal</span>
+                      )}
+                      {ticket.floorLevel && (
+                        <span className="text-[#B9C1DC]">· {ticket.floorLevel}</span>
+                      )}
                     </div>
                   </div>
 

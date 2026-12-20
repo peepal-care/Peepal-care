@@ -10,6 +10,7 @@ import {
   query,
   serverTimestamp,
   setDoc,
+  where,
 } from 'firebase/firestore';
 import {
   LayoutDashboard,
@@ -50,6 +51,8 @@ import { ProjectsView } from './components/ProjectsView';
 import { ProjectFormModal } from './components/ProjectFormModal';
 import { ProjectDetailModal } from './components/ProjectDetailModal';
 import { ShaftCalculatorView } from './components/ShaftCalculatorView';
+import { CustomerPortalView } from './components/CustomerPortalView';
+import { CustomerTicketModal } from './components/CustomerTicketModal';
 import { TeamModal } from './components/TeamModal';
 
 type NavTab = 'dashboard' | 'tickets' | 'projects' | 'calculator';
@@ -129,6 +132,8 @@ export default function App() {
         setProjectsLoaded(false);
         setDataTimedOut(false);
         setSyncError('');
+        setSelectedTicketId(null);
+        setSelectedProjectId(null);
       }
     });
     return unsub;
@@ -144,7 +149,7 @@ export default function App() {
       setProfileError('');
       const uid = authUser.uid;
       const email = (authUser.email || '').trim().toLowerCase();
-      const displayName = (authUser.displayName || email.split('@')[0] || 'Team member')
+      const displayName = (authUser.displayName || email.split('@')[0] || 'Customer')
         .trim()
         .slice(0, LIMITS.displayName);
       const isOwner =
@@ -154,7 +159,8 @@ export default function App() {
       try {
         const snap = await getDoc(userRef);
         if (!snap.exists()) {
-          const initialRole: UserRole = isOwner ? 'admin' : 'viewer';
+          // New users default to 'customer' so they can immediately raise & track their own tickets.
+          const initialRole: UserRole = isOwner ? 'admin' : 'customer';
           await setDoc(userRef, {
             uid,
             displayName,
@@ -205,13 +211,20 @@ export default function App() {
     };
   }, [authReady, authUser]);
 
+  const role: UserRole = profile?.role ?? 'customer';
+  const isCustomer = role === 'customer';
+  const isAdmin = role === 'admin';
+  const isStaff = role === 'admin' || role === 'member' || role === 'viewer';
+  const canWrite = role === 'admin' || role === 'member';
+
   // 10-second timeout banner if initial data hasn't arrived
   useEffect(() => {
     if (!profile) {
       setDataTimedOut(false);
       return;
     }
-    if (ticketsLoaded && projectsLoaded) {
+    const allLoaded = isCustomer ? ticketsLoaded : ticketsLoaded && projectsLoaded;
+    if (allLoaded) {
       setDataTimedOut(false);
       return;
     }
@@ -219,12 +232,48 @@ export default function App() {
       setDataTimedOut(true);
     }, 10000);
     return () => window.clearTimeout(timer);
-  }, [profile, ticketsLoaded, projectsLoaded]);
+  }, [profile, isCustomer, ticketsLoaded, projectsLoaded]);
 
-  // Live Firestore subscriptions gated on authenticated profile
+  // Live Firestore subscriptions gated on authenticated profile and role
   useEffect(() => {
     if (!authReady || !authUser || !profile) return;
 
+    if (profile.role === 'customer') {
+      // Customers only read their own tickets; sorted client-side to avoid requiring a composite index.
+      setProjects([]);
+      setProjectsLoaded(true);
+      const myTicketsQuery = query(
+        collection(db, 'tickets'),
+        where('createdByUid', '==', authUser.uid),
+        limit(50)
+      );
+      const unsubMyTickets = onSnapshot(
+        myTicketsQuery,
+        (snap) => {
+          const list = snap.docs.map((d) => ({
+            id: d.id,
+            ...(d.data() as Omit<Ticket, 'id'>),
+          }));
+          list.sort((a, b) => {
+            const am = a.createdAt?.toMillis?.() ?? Date.now();
+            const bm = b.createdAt?.toMillis?.() ?? Date.now();
+            return bm - am;
+          });
+          setTickets(list);
+          setTicketsLoaded(true);
+          setSyncError('');
+        },
+        (err) => {
+          setTicketsLoaded(true);
+          if (isQuotaExceededError(err)) setQuotaNotice(true);
+          setSyncError('Not saving');
+          handleFirestoreError(err, OperationType.LIST, 'tickets');
+        }
+      );
+      return unsubMyTickets;
+    }
+
+    // Staff subscriptions: full shared desk
     const ticketsQuery = query(
       collection(db, 'tickets'),
       orderBy('createdAt', 'desc'),
@@ -293,17 +342,15 @@ export default function App() {
       unsubProjects();
       unsubSettings();
     };
-  }, [authReady, authUser, profile?.uid]);
+  }, [authReady, authUser, profile?.uid, profile?.role]);
 
-  const role: UserRole = profile?.role ?? 'viewer';
-  const isAdmin = role === 'admin';
-  const canWrite = role === 'admin' || role === 'member';
   const currentUser = useMemo(
     () => ({
       uid: authUser?.uid || '',
-      name: profile?.displayName || authUser?.displayName || 'Team member',
+      name: profile?.displayName || authUser?.displayName || 'Customer',
+      email: profile?.email || authUser?.email || '',
     }),
-    [authUser?.uid, authUser?.displayName, profile?.displayName]
+    [authUser?.uid, authUser?.displayName, authUser?.email, profile?.displayName, profile?.email]
   );
 
   const selectedTicket = useMemo(
@@ -318,7 +365,7 @@ export default function App() {
 
   const syncState: SyncState = syncError
     ? 'error'
-    : ticketsLoaded && projectsLoaded
+    : (isCustomer ? ticketsLoaded : ticketsLoaded && projectsLoaded)
       ? 'synced'
       : 'connecting';
 
@@ -407,7 +454,13 @@ export default function App() {
     .toUpperCase();
 
   const roleBadgeText =
-    role === 'admin' ? 'Owner / Admin' : role === 'member' ? 'Team member' : 'Viewer';
+    role === 'admin'
+      ? 'Owner / Admin'
+      : role === 'member'
+        ? 'Team member'
+        : role === 'viewer'
+          ? 'Viewer (staff)'
+          : 'Customer';
 
   return (
     <div className="min-h-screen bg-[#000B3F] text-[#F4EEDF] flex flex-col overflow-x-hidden">
@@ -419,34 +472,36 @@ export default function App() {
             type="button"
             onClick={() => setActiveTab('dashboard')}
             className="text-left cursor-pointer rounded-[8px] shrink-0"
-            aria-label="Go to Dashboard"
+            aria-label={isCustomer ? 'Go to Customer Support Home' : 'Go to Dashboard'}
           >
             <PeepalLogo size="sm" />
           </button>
 
-          {/* Desktop tabs (>= 860px) */}
-          <nav
-            aria-label="Main navigation"
-            className="desktop-tabs hidden items-center gap-1"
-          >
-            {NAV_ITEMS.map((item) => {
-              const active = activeTab === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  onClick={() => setActiveTab(item.id)}
-                  className={`min-h-[44px] px-3.5 py-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    active
-                      ? 'border-[#F2C36E] text-[#F2C36E]'
-                      : 'border-transparent text-[#B9C1DC] hover:text-[#F4EEDF]'
-                  }`}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </nav>
+          {/* Desktop tabs (>= 860px) — staff only */}
+          {isStaff && (
+            <nav
+              aria-label="Main navigation"
+              className="desktop-tabs hidden items-center gap-1"
+            >
+              {NAV_ITEMS.map((item) => {
+                const active = activeTab === item.id;
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => setActiveTab(item.id)}
+                    className={`min-h-[44px] px-3.5 py-2 text-sm font-medium border-b-2 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      active
+                        ? 'border-[#F2C36E] text-[#F2C36E]'
+                        : 'border-transparent text-[#B9C1DC] hover:text-[#F4EEDF]'
+                    }`}
+                  >
+                    {item.label}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
 
           {/* Sync status + Account menu */}
           <div className="flex items-center gap-2 sm:gap-3 shrink-0">
@@ -564,134 +619,164 @@ export default function App() {
       </div>
 
       {/* Main content */}
-      <main className="main-content-pad flex-1 max-w-[1320px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
-        {activeTab === 'dashboard' && (
-          <DashboardView
+      <main
+        className={`${
+          isStaff ? 'main-content-pad' : 'pb-10'
+        } flex-1 max-w-[1320px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8`}
+      >
+        {isCustomer ? (
+          <CustomerPortalView
             tickets={tickets}
-            projects={projects}
-            nowMs={nowMs}
-            canWrite={canWrite}
-            onRaiseTicket={() => handleOpenRaiseTicket()}
-            onNewProject={handleOpenNewProject}
-            onOpenTicket={(id) => setSelectedTicketId(id)}
-            onViewAllTickets={() => setActiveTab('tickets')}
-            onViewAllProjects={() => setActiveTab('projects')}
-          />
-        )}
-
-        {activeTab === 'tickets' && (
-          <TicketsView
-            tickets={tickets}
-            nowMs={nowMs}
-            canWrite={canWrite}
-            onRaiseTicket={() => handleOpenRaiseTicket()}
-            onOpenTicket={(id) => setSelectedTicketId(id)}
-          />
-        )}
-
-        {activeTab === 'projects' && (
-          <ProjectsView
-            projects={projects}
-            canWrite={canWrite}
-            onNewProject={handleOpenNewProject}
-            onOpenProject={(id) => setSelectedProjectId(id)}
-          />
-        )}
-
-        {activeTab === 'calculator' && (
-          <ShaftCalculatorView
-            settings={calcSettings}
-            isAdmin={isAdmin}
             currentUser={currentUser}
-            onRequestSurvey={(summary) =>
-              handleOpenRaiseTicket({
-                category: 'Installation query',
-                description: summary,
-              })
-            }
+            onOpenTicket={(id) => setSelectedTicketId(id)}
           />
+        ) : (
+          <>
+            {activeTab === 'dashboard' && (
+              <DashboardView
+                tickets={tickets}
+                projects={projects}
+                nowMs={nowMs}
+                canWrite={canWrite}
+                onRaiseTicket={() => handleOpenRaiseTicket()}
+                onNewProject={handleOpenNewProject}
+                onOpenTicket={(id) => setSelectedTicketId(id)}
+                onViewAllTickets={() => setActiveTab('tickets')}
+                onViewAllProjects={() => setActiveTab('projects')}
+              />
+            )}
+
+            {activeTab === 'tickets' && (
+              <TicketsView
+                tickets={tickets}
+                nowMs={nowMs}
+                canWrite={canWrite}
+                onRaiseTicket={() => handleOpenRaiseTicket()}
+                onOpenTicket={(id) => setSelectedTicketId(id)}
+              />
+            )}
+
+            {activeTab === 'projects' && (
+              <ProjectsView
+                projects={projects}
+                canWrite={canWrite}
+                onNewProject={handleOpenNewProject}
+                onOpenProject={(id) => setSelectedProjectId(id)}
+              />
+            )}
+
+            {activeTab === 'calculator' && (
+              <ShaftCalculatorView
+                settings={calcSettings}
+                isAdmin={isAdmin}
+                currentUser={currentUser}
+                onRequestSurvey={(summary) =>
+                  handleOpenRaiseTicket({
+                    category: 'Installation query',
+                    description: summary,
+                  })
+                }
+              />
+            )}
+          </>
         )}
       </main>
 
       {/* Subtle footer */}
-      <footer className="hidden min-[860px]:block border-t border-[rgba(242,195,110,0.14)] py-5 px-6 text-center text-xs text-[#B9C1DC]">
+      <footer className={`${isStaff ? 'hidden min-[860px]:block' : 'block'} border-t border-[rgba(242,195,110,0.14)] py-5 px-6 text-center text-xs text-[#B9C1DC]`}>
         Peepal Elevators, Bengaluru · A venture of Peepal Group
       </footer>
 
-      {/* Mobile bottom tab bar (< 860px) */}
-      <nav
-        aria-label="Mobile navigation"
-        className="mobile-bottom-tabs hidden fixed bottom-0 inset-x-0 z-30 grid-cols-4 bg-[#001670]/98 backdrop-blur-md border-t border-[rgba(242,195,110,0.25)]"
-      >
-        {NAV_ITEMS.map((item) => {
-          const Icon = item.icon;
-          const active = activeTab === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setActiveTab(item.id)}
-              className={`min-h-[56px] flex flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium cursor-pointer transition-colors ${
-                active ? 'text-[#F2C36E]' : 'text-[#B9C1DC]'
-              }`}
-            >
-              <Icon className="w-5 h-5" aria-hidden="true" />
-              <span className="truncate max-w-full">{item.shortLabel}</span>
-            </button>
-          );
-        })}
-      </nav>
+      {/* Mobile bottom tab bar (< 860px) — staff only */}
+      {isStaff && (
+        <nav
+          aria-label="Mobile navigation"
+          className="mobile-bottom-tabs hidden fixed bottom-0 inset-x-0 z-30 grid-cols-4 bg-[#001670]/98 backdrop-blur-md border-t border-[rgba(242,195,110,0.25)]"
+        >
+          {NAV_ITEMS.map((item) => {
+            const Icon = item.icon;
+            const active = activeTab === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setActiveTab(item.id)}
+                className={`min-h-[56px] flex flex-col items-center justify-center gap-1 px-1 text-[11px] font-medium cursor-pointer transition-colors ${
+                  active ? 'text-[#F2C36E]' : 'text-[#B9C1DC]'
+                }`}
+              >
+                <Icon className="w-5 h-5" aria-hidden="true" />
+                <span className="truncate max-w-full">{item.shortLabel}</span>
+              </button>
+            );
+          })}
+        </nav>
+      )}
 
-      {/* Modals */}
-      <TicketFormModal
-        open={ticketFormOpen}
-        onClose={() => {
-          setTicketFormOpen(false);
-          setTicketPrefill(null);
-        }}
-        projects={projects}
-        prefill={ticketPrefill}
-        currentUser={currentUser}
-        canWrite={canWrite}
-        onCreated={(id) => {
-          setSelectedTicketId(id);
-        }}
-      />
+      {/* Customer Ticket Modal */}
+      {isCustomer && (
+        <CustomerTicketModal
+          ticket={selectedTicket}
+          onClose={() => setSelectedTicketId(null)}
+          nowMs={nowMs}
+          currentUser={currentUser}
+        />
+      )}
 
-      <TicketDetailModal
-        ticket={selectedTicket}
-        onClose={() => setSelectedTicketId(null)}
-        nowMs={nowMs}
-        currentUser={currentUser}
-        canWrite={canWrite}
-      />
+      {/* Staff Modals */}
+      {isStaff && (
+        <>
+          <TicketFormModal
+            open={ticketFormOpen}
+            onClose={() => {
+              setTicketFormOpen(false);
+              setTicketPrefill(null);
+            }}
+            projects={projects}
+            prefill={ticketPrefill}
+            currentUser={currentUser}
+            canWrite={canWrite}
+            onCreated={(id) => {
+              setSelectedTicketId(id);
+            }}
+          />
 
-      <ProjectFormModal
-        open={projectFormOpen}
-        onClose={() => setProjectFormOpen(false)}
-        liftTypes={calcSettings.liftTypes}
-        currentUser={currentUser}
-        canWrite={canWrite}
-        onCreated={(id) => {
-          setSelectedProjectId(id);
-        }}
-      />
+          <TicketDetailModal
+            ticket={selectedTicket}
+            onClose={() => setSelectedTicketId(null)}
+            nowMs={nowMs}
+            currentUser={currentUser}
+            canWrite={canWrite}
+          />
 
-      <ProjectDetailModal
-        project={selectedProject}
-        tickets={tickets}
-        onClose={() => setSelectedProjectId(null)}
-        currentUser={currentUser}
-        canWrite={canWrite}
-        onRaiseTicketForProject={(projectId) => {
-          setSelectedProjectId(null);
-          handleOpenRaiseTicket({ projectId });
-        }}
-        onOpenTicket={(ticketId) => {
-          setSelectedProjectId(null);
-          setSelectedTicketId(ticketId);
-        }}
-      />
+          <ProjectFormModal
+            open={projectFormOpen}
+            onClose={() => setProjectFormOpen(false)}
+            liftTypes={calcSettings.liftTypes}
+            currentUser={currentUser}
+            canWrite={canWrite}
+            onCreated={(id) => {
+              setSelectedProjectId(id);
+            }}
+          />
+
+          <ProjectDetailModal
+            project={selectedProject}
+            tickets={tickets}
+            onClose={() => setSelectedProjectId(null)}
+            currentUser={currentUser}
+            canWrite={canWrite}
+            onRaiseTicketForProject={(projectId) => {
+              setSelectedProjectId(null);
+              handleOpenRaiseTicket({ projectId });
+            }}
+            onOpenTicket={(ticketId) => {
+              setSelectedProjectId(null);
+              setSelectedTicketId(ticketId);
+            }}
+          />
+        </>
+      )}
 
       {isAdmin && (
         <TeamModal

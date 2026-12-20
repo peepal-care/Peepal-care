@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { signInWithPopup } from 'firebase/auth';
-import { ShieldCheck, Wrench, Ruler, FolderKanban } from 'lucide-react';
+import { ShieldCheck, Wrench, Clock, CheckCircle2 } from 'lucide-react';
 import { auth, googleProvider } from '../lib/firebase';
 import { PeepalLogo } from './PeepalLogo';
 
@@ -34,11 +34,11 @@ export const AuthGate: React.FC = () => {
         <div className="md:col-span-7 p-8 sm:p-10 flex flex-col justify-between bg-[#001670]">
           <div>
             <PeepalLogo size="lg" />
-            <h1 className="font-display text-4xl sm:text-[42px] font-bold text-[#F4EEDF] mt-8 leading-[1.08]">
-              Shared service desk for home lift operations
+            <h1 className="font-display text-4xl sm:text-[42px] font-bold text-[#F4EEDF] mt-7 leading-[1.08]">
+              Fast, simple support for your Peepal lift
             </h1>
             <p className="text-[#B9C1DC] text-sm sm:text-[15px] mt-4 leading-relaxed max-w-md">
-              Built for the Peepal Elevators team in Bengaluru — a venture of Peepal Group. Log service calls, track installations from enquiry to warranty, and check shaft dimensions in one live workspace.
+              Raise a breakdown alert, door or noise issue, routine service check, AMC renewal, or billing query in under a minute — and follow every update live with the Peepal Elevators team in Bengaluru.
             </p>
           </div>
 
@@ -46,22 +46,22 @@ export const AuthGate: React.FC = () => {
             <div className="flex items-start gap-2.5">
               <Wrench className="w-4 h-4 text-[#F2C36E] shrink-0 mt-0.5" />
               <div>
-                <div className="text-sm font-medium text-[#F4EEDF]">Tickets & SLA</div>
-                <div className="text-xs text-[#B9C1DC]">Live countdowns</div>
+                <div className="text-sm font-medium text-[#F4EEDF]">Guided reporting</div>
+                <div className="text-xs text-[#B9C1DC]">All lift issues covered</div>
               </div>
             </div>
             <div className="flex items-start gap-2.5">
-              <FolderKanban className="w-4 h-4 text-[#F2C36E] shrink-0 mt-0.5" />
+              <Clock className="w-4 h-4 text-[#F2C36E] shrink-0 mt-0.5" />
               <div>
-                <div className="text-sm font-medium text-[#F4EEDF]">12-stage builds</div>
-                <div className="text-xs text-[#B9C1DC]">Payments & logs</div>
+                <div className="text-sm font-medium text-[#F4EEDF]">Live tracking</div>
+                <div className="text-xs text-[#B9C1DC]">Step-by-step updates</div>
               </div>
             </div>
             <div className="flex items-start gap-2.5">
-              <Ruler className="w-4 h-4 text-[#F2C36E] shrink-0 mt-0.5" />
+              <CheckCircle2 className="w-4 h-4 text-[#F2C36E] shrink-0 mt-0.5" />
               <div>
-                <div className="text-sm font-medium text-[#F4EEDF]">Shaft planner</div>
-                <div className="text-xs text-[#B9C1DC]">To-scale SVG</div>
+                <div className="text-sm font-medium text-[#F4EEDF]">Direct chat</div>
+                <div className="text-xs text-[#B9C1DC]">Reply & rate service</div>
               </div>
             </div>
           </div>
@@ -71,13 +71,13 @@ export const AuthGate: React.FC = () => {
         <div className="md:col-span-5 p-8 sm:p-10 bg-[#001A80] flex flex-col justify-center border-t md:border-t-0 md:border-l border-[rgba(242,195,110,0.25)]">
           <div className="flex items-center gap-2 text-[#F2C36E] text-xs font-medium mb-3">
             <ShieldCheck className="w-4 h-4" />
-            <span>Team sign-in</span>
+            <span>Customers & staff</span>
           </div>
           <h2 className="font-display text-3xl font-bold text-[#F4EEDF]">
             Sign in with Google
           </h2>
           <p className="text-sm text-[#B9C1DC] mt-2 mb-6 leading-relaxed">
-            Every ticket, note, project stage, and site update is saved live and attributed to your name.
+            Customers can raise and track their own lift requests immediately. Peepal Elevators staff access the full service desk with their assigned role.
           </p>
 
           {error && (
@@ -117,7 +117,7 @@ export const AuthGate: React.FC = () => {
           </button>
 
           <p className="text-xs text-[#B9C1DC] mt-5 leading-relaxed">
-            New accounts start with view-only access until an Owner/Admin assigns a Team member or Admin role.
+            Your requests and contact details remain private to you and the Peepal Elevators service team.
           </p>
         </div>
       </div>

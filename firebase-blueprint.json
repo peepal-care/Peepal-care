@@ -24,7 +24,7 @@
         },
         "role": {
           "type": "string",
-          "enum": ["admin", "member", "viewer"]
+          "enum": ["admin", "member", "viewer", "customer"]
         },
         "createdAt": {
           "type": "string",
@@ -39,7 +39,7 @@
     },
     "Ticket": {
       "title": "Ticket",
-      "description": "Customer service ticket logged by Peepal Elevators staff.",
+      "description": "Customer service ticket logged by customers or Peepal Elevators staff.",
       "type": "object",
       "properties": {
         "ticketNo": {
@@ -118,6 +118,29 @@
         },
         "slaHours": {
           "type": "number"
+        },
+        "symptoms": {
+          "type": "array",
+          "description": "Up to 10 selected quick symptom labels."
+        },
+        "floorLevel": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "liftUsable": {
+          "type": "string",
+          "enum": ["", "Yes, working", "Partly working", "Completely stopped"]
+        },
+        "personStuck": {
+          "type": "boolean"
+        },
+        "errorCode": {
+          "type": "string",
+          "maxLength": 30
+        },
+        "source": {
+          "type": "string",
+          "enum": ["Customer portal", "Staff desk"]
         },
         "createdAt": {
           "type": "string",

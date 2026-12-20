@@ -335,6 +335,15 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
             </div>
           )}
 
+          {ticket.personStuck && open && (
+            <div className="flex items-start gap-3 p-4 rounded-[12px] bg-[#FF7A6B]/20 border border-[#FF7A6B] text-[#FF7A6B]">
+              <AlertTriangle className="w-5 h-5 shrink-0 mt-0.5" aria-hidden="true" />
+              <p className="text-sm font-semibold leading-relaxed">
+                Reporter indicated someone is trapped inside the lift. Call the customer immediately and dispatch the nearest technician.
+              </p>
+            </div>
+          )}
+
           {/* Core info grid */}
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 p-4 rounded-[12px] bg-[#001A80] border border-[rgba(242,195,110,0.2)] text-sm">
             <div>
@@ -364,13 +373,45 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
                 {ticket.preferredTimeSlot}
               </div>
             </div>
+            {(ticket.floorLevel || ticket.liftUsable || ticket.errorCode || ticket.source) && (
+              <>
+                {ticket.floorLevel && (
+                  <div>
+                    <div className="text-xs text-[#B9C1DC]">Floor affected</div>
+                    <div className="text-[#F4EEDF] mt-0.5">{ticket.floorLevel}</div>
+                  </div>
+                )}
+                {ticket.liftUsable && (
+                  <div>
+                    <div className="text-xs text-[#B9C1DC]">Lift status</div>
+                    <div className="text-[#F4EEDF] mt-0.5">{ticket.liftUsable}</div>
+                  </div>
+                )}
+                {ticket.errorCode && (
+                  <div>
+                    <div className="text-xs text-[#B9C1DC]">Error code</div>
+                    <div className="text-[#F4EEDF] mt-0.5 tabular-nums">{ticket.errorCode}</div>
+                  </div>
+                )}
+              </>
+            )}
             <div className="sm:col-span-2 lg:col-span-3">
               <div className="text-xs text-[#B9C1DC]">Site address</div>
               <div className="text-[#F4EEDF] mt-0.5">{ticket.siteAddress || 'Not provided'}</div>
             </div>
+            {ticket.symptoms && ticket.symptoms.length > 0 && (
+              <div className="sm:col-span-2 lg:col-span-3">
+                <div className="text-xs text-[#B9C1DC] mb-1">Reported symptoms</div>
+                <div className="text-[#F2C36E] text-xs font-medium">
+                  {ticket.symptoms.join(' · ')}
+                </div>
+              </div>
+            )}
             {ticket.description && (
               <div className="sm:col-span-2 lg:col-span-3 pt-2 border-t border-[rgba(242,195,110,0.16)]">
-                <div className="text-xs text-[#B9C1DC] mb-1">Issue description</div>
+                <div className="text-xs text-[#B9C1DC] mb-1">
+                  Issue description{ticket.source ? ` · via ${ticket.source}` : ''}
+                </div>
                 <p className="text-[#F4EEDF] whitespace-pre-wrap leading-relaxed text-sm">
                   {ticket.description}
                 </p>

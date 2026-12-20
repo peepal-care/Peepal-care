@@ -1,102 +1,43 @@
 import React from 'react';
 
+export const PEEPAL_LOGO_URL =
+  '/assets/aistudio/ee4b1666-8e7a-4f00-826a-74ce27c553cd_09bf955e.jpeg';
+
 interface PeepalLogoProps {
   size?: 'sm' | 'md' | 'lg';
   showWordmark?: boolean;
   className?: string;
 }
 
-export const PeepalLeafIcon: React.FC<{ className?: string }> = ({ className = 'w-9 h-9' }) => (
-  <svg
-    viewBox="0 0 64 64"
-    fill="none"
-    xmlns="http://www.w3.org/2000/svg"
-    className={className}
+/**
+ * Renders the gold Peepal leaf emblem cropped cleanly from the official uploaded logo.
+ * Uses clip-path and mix-blend-lighten so the emblem integrates seamlessly on navy surfaces
+ * without ever revealing the lower wordmark inside compact icon frames.
+ */
+export const PeepalLeafIcon: React.FC<{ className?: string }> = ({
+  className = 'w-9 h-9',
+}) => (
+  <span
+    className={`relative inline-block overflow-hidden shrink-0 ${className}`}
     aria-hidden="true"
   >
-    {/* Peepal leaf gold outline with classic pointed apex and heart-like base */}
-    <path
-      d="M32 6C30.5 14 14 21 12 36C10.5 47 20 53 32 51C44 53 53.5 47 52 36C50 21 33.5 14 32 6Z"
-      stroke="#F2C36E"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <img
+      src={PEEPAL_LOGO_URL}
+      alt="Peepal Elevators emblem"
+      draggable={false}
+      style={{
+        position: 'absolute',
+        width: '175%',
+        height: '175%',
+        maxWidth: 'none',
+        left: '50%',
+        top: '-15.5%',
+        transform: 'translateX(-50%)',
+        clipPath: 'inset(10% 20% 36% 20%)',
+      }}
+      className="pointer-events-none select-none mix-blend-lighten"
     />
-    {/* Stem */}
-    <path
-      d="M32 51V59"
-      stroke="#F2C36E"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-    />
-    {/* Centre vein */}
-    <path
-      d="M32 14V51"
-      stroke="#F2C36E"
-      strokeWidth="1.5"
-      strokeLinecap="round"
-      strokeOpacity="0.85"
-    />
-    {/* Left side veins */}
-    <path
-      d="M32 28C27 27 22 28.5 18 31.5"
-      stroke="#F2C36E"
-      strokeWidth="1.25"
-      strokeLinecap="round"
-      strokeOpacity="0.7"
-    />
-    <path
-      d="M32 37C26.5 36.5 21 38 16.5 41.5"
-      stroke="#F2C36E"
-      strokeWidth="1.25"
-      strokeLinecap="round"
-      strokeOpacity="0.7"
-    />
-    <path
-      d="M32 45C27.5 45 23.5 46 20 48.5"
-      stroke="#F2C36E"
-      strokeWidth="1.2"
-      strokeLinecap="round"
-      strokeOpacity="0.6"
-    />
-    {/* Right side veins */}
-    <path
-      d="M32 28C37 27 42 28.5 46 31.5"
-      stroke="#F2C36E"
-      strokeWidth="1.25"
-      strokeLinecap="round"
-      strokeOpacity="0.7"
-    />
-    <path
-      d="M32 37C37.5 36.5 43 38 47.5 41.5"
-      stroke="#F2C36E"
-      strokeWidth="1.25"
-      strokeLinecap="round"
-      strokeOpacity="0.7"
-    />
-    <path
-      d="M32 45C36.5 45 40.5 46 44 48.5"
-      stroke="#F2C36E"
-      strokeWidth="1.2"
-      strokeLinecap="round"
-      strokeOpacity="0.6"
-    />
-    {/* Two small upward lift arrows inside the leaf */}
-    <path
-      d="M25 32.5L25 23.5M25 23.5L22.2 26.3M25 23.5L27.8 26.3"
-      stroke="#F2C36E"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-    <path
-      d="M39 39.5L39 30.5M39 30.5L36.2 33.3M39 30.5L41.8 33.3"
-      stroke="#F2C36E"
-      strokeWidth="1.75"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-    />
-  </svg>
+  </span>
 );
 
 export const PeepalLogo: React.FC<PeepalLogoProps> = ({
@@ -104,18 +45,35 @@ export const PeepalLogo: React.FC<PeepalLogoProps> = ({
   showWordmark = true,
   className = '',
 }) => {
-  const iconSize = size === 'sm' ? 'w-8 h-8' : size === 'lg' ? 'w-14 h-14' : 'w-9 h-9';
+  // Large lockup (sign-in & loading screens): show the full official uploaded logo uncropped.
+  if (size === 'lg') {
+    return (
+      <div className={`inline-flex flex-col items-center shrink-0 ${className}`}>
+        <div className="w-36 h-36 sm:w-40 sm:h-40 rounded-[14px] overflow-hidden border border-[rgba(242,195,110,0.28)] bg-[#00145C]">
+          <img
+            src={PEEPAL_LOGO_URL}
+            alt="Peepal Elevators logo"
+            draggable={false}
+            className="w-full h-full object-contain select-none"
+          />
+        </div>
+        {showWordmark && (
+          <span className="text-[#F2C36E] text-[11px] font-medium tracking-[0.34em] uppercase mt-2.5 whitespace-nowrap">
+            SERVICE DESK
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  const iconSize = size === 'sm' ? 'w-9 h-9' : 'w-10 h-10';
   const titleSize =
-    size === 'sm'
-      ? 'text-[17px] tracking-[0.14em]'
-      : size === 'lg'
-        ? 'text-[30px] tracking-[0.18em]'
-        : 'text-[20px] tracking-[0.16em]';
-  const subSize = size === 'lg' ? 'text-[11px] tracking-[0.34em]' : 'text-[9.5px] tracking-[0.28em]';
+    size === 'sm' ? 'text-[17px] tracking-[0.14em]' : 'text-[20px] tracking-[0.16em]';
+  const subSize = 'text-[9.5px] tracking-[0.28em]';
 
   return (
-    <div className={`inline-flex items-center gap-2.5 shrink-0 ${className}`}>
-      <PeepalLeafIcon className={`${iconSize} shrink-0`} />
+    <div className={`inline-flex items-center gap-2 shrink-0 ${className}`}>
+      <PeepalLeafIcon className={iconSize} />
       {showWordmark && (
         <div className="flex flex-col leading-none">
           <span

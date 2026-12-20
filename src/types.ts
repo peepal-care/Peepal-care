@@ -1,6 +1,6 @@
 import { Timestamp } from 'firebase/firestore';
 
-export type UserRole = 'admin' | 'member' | 'viewer';
+export type UserRole = 'admin' | 'member' | 'viewer' | 'customer';
 
 export interface UserProfile {
   uid: string;
@@ -66,6 +66,214 @@ export const TIME_SLOTS = [
 ] as const;
 export type TimeSlot = (typeof TIME_SLOTS)[number];
 
+export const LIFT_USABILITY_OPTIONS = [
+  'Yes, working',
+  'Partly working',
+  'Completely stopped',
+] as const;
+export type LiftUsability = (typeof LIFT_USABILITY_OPTIONS)[number];
+
+export const FLOOR_LEVEL_OPTIONS = [
+  'Ground / Basement',
+  '1st floor',
+  '2nd floor',
+  '3rd floor',
+  '4th floor or above',
+  'Between floors',
+  'All floors',
+  'Not sure',
+] as const;
+
+export const CUSTOMER_PROGRESS_STEPS = [
+  { key: 'received', label: 'Received', statuses: ['Open'] as TicketStatus[] },
+  { key: 'assigned', label: 'Assigned', statuses: ['Assigned'] as TicketStatus[] },
+  { key: 'ontheway', label: 'On the way', statuses: ['Technician on the way'] as TicketStatus[] },
+  {
+    key: 'inprogress',
+    label: 'In progress',
+    statuses: ['In progress', 'Waiting for customer'] as TicketStatus[],
+  },
+  { key: 'resolved', label: 'Resolved', statuses: ['Resolved', 'Closed'] as TicketStatus[] },
+] as const;
+
+export function getCustomerProgressStepIndex(status: TicketStatus): number {
+  const idx = CUSTOMER_PROGRESS_STEPS.findIndex((s) => s.statuses.includes(status));
+  return idx === -1 ? 0 : idx;
+}
+
+export interface IssueGuide {
+  id: string;
+  title: string;
+  subtitle: string;
+  category: TicketCategory;
+  defaultPriority: TicketPriority;
+  responseNote: string;
+  symptoms: string[];
+  isEmergencyOption?: boolean;
+}
+
+export const ISSUE_GUIDES: IssueGuide[] = [
+  {
+    id: 'breakdown',
+    title: 'Person stuck / Breakdown',
+    subtitle: 'Lift stopped, trapped, or not moving',
+    category: 'Breakdown / lift stuck',
+    defaultPriority: 'Emergency',
+    responseNote: 'Target response within 2 hours',
+    isEmergencyOption: true,
+    symptoms: [
+      'Person inside lift',
+      'Stopped between floors',
+      'No power / blank display',
+      'Alarm or bell ringing',
+      'Lift not responding to buttons',
+      'ARD / battery backup issue',
+    ],
+  },
+  {
+    id: 'door',
+    title: 'Door problem',
+    subtitle: 'Won’t open, close, or closes harshly',
+    category: 'Door or noise issue',
+    defaultPriority: 'High',
+    responseNote: 'Target response within 24 hours',
+    symptoms: [
+      'Door won’t open',
+      'Door won’t close',
+      'Stays open on one floor',
+      'Sensor not detecting',
+      'Slams or hits hard',
+      'Keeps beeping',
+    ],
+  },
+  {
+    id: 'noise',
+    title: 'Noise or vibration',
+    subtitle: 'Grinding, rattling, or jerky ride',
+    category: 'Door or noise issue',
+    defaultPriority: 'High',
+    responseNote: 'Target response within 24 hours',
+    symptoms: [
+      'Scraping sound from door',
+      'Rattling on start or stop',
+      'Unusual humming in shaft',
+      'Shaking while moving',
+      'Uneven floor leveling',
+      'Motor or brake noise',
+    ],
+  },
+  {
+    id: 'controls',
+    title: 'Buttons, lights, or fan',
+    subtitle: 'Call panel, cabin light, fan, or screen',
+    category: 'Service request',
+    defaultPriority: 'Normal',
+    responseNote: 'Target response within 72 hours',
+    symptoms: [
+      'Cabin light not working',
+      'Fan not working',
+      'Floor button stuck or dead',
+      'Display not showing floor',
+      'Intercom not working',
+      'Key switch issue',
+    ],
+  },
+  {
+    id: 'service',
+    title: 'Routine service / checkup',
+    subtitle: 'Scheduled maintenance or safety inspection',
+    category: 'Service request',
+    defaultPriority: 'Normal',
+    responseNote: 'Target response within 72 hours',
+    symptoms: [
+      'Quarterly maintenance due',
+      'Safety sensor check',
+      'Pre-festival / event check',
+      'General inspection',
+      'Oil / lubrication check',
+      'Battery health check',
+    ],
+  },
+  {
+    id: 'amc',
+    title: 'AMC renewal & warranty',
+    subtitle: 'Annual contract, coverage, or spare parts',
+    category: 'AMC renewal',
+    defaultPriority: 'Low',
+    responseNote: 'Target response within 5 days',
+    symptoms: [
+      'Renew my AMC plan',
+      'Compare AMC plans',
+      'Warranty coverage question',
+      'Spare parts quote',
+      'Extend existing contract',
+    ],
+  },
+  {
+    id: 'billing',
+    title: 'Billing or invoice',
+    subtitle: 'Payment receipt, GST invoice, or balance',
+    category: 'Billing',
+    defaultPriority: 'Low',
+    responseNote: 'Target response within 5 days',
+    symptoms: [
+      'Need GST invoice copy',
+      'Payment receipt confirmation',
+      'Clarify milestone balance',
+      'Update billing address / GSTIN',
+      'Refund or adjustment query',
+    ],
+  },
+  {
+    id: 'installation',
+    title: 'Installation & site survey',
+    subtitle: 'New lift, shaft civil work, or handover',
+    category: 'Installation query',
+    defaultPriority: 'Normal',
+    responseNote: 'Target response within 72 hours',
+    symptoms: [
+      'Book a free site survey',
+      'Shaft dimensions check',
+      'Civil / pit / power query',
+      'Material delivery schedule',
+      'Handover or licence support',
+    ],
+  },
+  {
+    id: 'other',
+    title: 'Something else',
+    subtitle: 'Any other question or feedback',
+    category: 'Other',
+    defaultPriority: 'Normal',
+    responseNote: 'Target response within 72 hours',
+    symptoms: [
+      'Cabin finish or glass cleaning',
+      'Add / change access card or key',
+      'Feedback on technician visit',
+      'General enquiry',
+    ],
+  },
+];
+
+export const CUSTOMER_HELP_FAQS = [
+  {
+    q: 'What should I do if someone is trapped inside the lift?',
+    a: 'Stay calm and keep talking to the person inside. Ask them not to force or pry the doors open. Turn off the main lift switch only if advised by our technician, and submit a "Person stuck / Breakdown" alert here right away so our emergency team responds on priority.',
+  },
+  {
+    q: 'The lift stopped during a sudden power cut — is it safe?',
+    a: 'Yes. Modern Peepal home lifts include an automatic rescue system that brings the cabin gently to the nearest floor and opens the door when power fails. If the door does not open or power backup seems weak, raise a Breakdown request and mark whether anyone is inside.',
+  },
+  {
+    q: 'What helps a technician fix the issue in a single visit?',
+    a: 'Sharing your floor number, whether the lift is still usable, any error code visible on the panel, and a reachable phone number lets our technician bring the right tools and spare parts on the very first visit.',
+  },
+  {
+    q: 'How do I track progress or follow up on my request?',
+    a: 'Every request appears live under "My requests" with a 5-step progress tracker (Received → Assigned → On the way → In progress → Resolved). Open any request to see updates, add a reply for our team, or rate the service once finished.',
+  },
+] as const;
+
 export const PROJECT_STAGES = [
   'Enquiry received',
   'Site survey done',
@@ -113,6 +321,13 @@ export interface Ticket {
   status: TicketStatus;
   rating: number;
   slaHours: number;
+  // Optional rich diagnostic fields for smoother customer & technician handoffs
+  symptoms?: string[];
+  floorLevel?: string;
+  liftUsable?: LiftUsability | '';
+  personStuck?: boolean;
+  errorCode?: string;
+  source?: 'Customer portal' | 'Staff desk';
   createdAt?: Timestamp | null;
   createdByUid: string;
   createdByName: string;
@@ -233,6 +448,8 @@ export const LIMITS = {
   technician: 100,
   commentText: 2000,
   updateText: 1500,
+  floorLevel: 40,
+  errorCode: 30,
   ticketNoPattern: /^TKT-\d{6}-\d{3}$/,
   projectCodePattern: /^PE-\d{4}-\d{4}$/,
 } as const;
@@ -411,6 +628,15 @@ export function todayISODate(): string {
   return `${y}-${m}-${day}`;
 }
 
+export function offsetISODate(daysFromToday: number): string {
+  const d = new Date();
+  d.setDate(d.getDate() + daysFromToday);
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
 export function getTicketNoPrefix(): string {
   const d = new Date();
   const yy = String(d.getFullYear()).slice(-2);
@@ -489,6 +715,12 @@ export function computeTicketSla(ticket: Ticket, nowMs: number): SlaInfo {
 export function isValidPhoneOptional(phone: string): boolean {
   const trimmed = phone.trim();
   if (!trimmed) return true;
+  const digits = trimmed.replace(/\D/g, '');
+  return digits.length >= 10 && trimmed.length <= LIMITS.phone;
+}
+
+export function isValidPhoneRequired(phone: string): boolean {
+  const trimmed = phone.trim();
   const digits = trimmed.replace(/\D/g, '');
   return digits.length >= 10 && trimmed.length <= LIMITS.phone;
 }

@@ -49,8 +49,12 @@ service cloud.firestore {
       return isAdmin() || (isVerifiedSignedIn() && hasUserDoc() && currentUserRole() in ['admin', 'member', 'viewer']);
     }
 
+    function isCustomer() {
+      return isVerifiedSignedIn() && hasUserDoc() && currentUserRole() == 'customer';
+    }
+
     function isValidRole(role) {
-      return role is string && role in ['admin', 'member', 'viewer'];
+      return role is string && role in ['admin', 'member', 'viewer', 'customer'];
     }
 
     function isValidCategory(category) {
@@ -67,6 +71,13 @@ service cloud.firestore {
 
     function isValidPriority(priority) {
       return priority is string && priority in ['Emergency', 'High', 'Normal', 'Low'];
+    }
+
+    function isValidSlaForPriority(priority, slaHours) {
+      return (priority == 'Emergency' && slaHours == 2)
+        || (priority == 'High' && slaHours == 24)
+        || (priority == 'Normal' && slaHours == 72)
+        || (priority == 'Low' && slaHours == 120);
     }
 
     function isValidTicketStatus(status) {
@@ -88,6 +99,19 @@ service cloud.firestore {
         'Afternoon 12–4',
         'Evening 4–7'
       ];
+    }
+
+    function isValidOptionalTicketFields(data) {
+      return (!('symptoms' in data) || (
+          data.symptoms is list
+          && data.symptoms.size() <= 10
+          && (data.symptoms.size() == 0 || (data.symptoms[0] is string && data.symptoms[0].size() <= 60))
+        ))
+        && (!('floorLevel' in data) || (data.floorLevel is string && data.floorLevel.size() <= 40))
+        && (!('liftUsable' in data) || (data.liftUsable is string && data.liftUsable in ['', 'Yes, working', 'Partly working', 'Completely stopped']))
+        && (!('personStuck' in data) || (data.personStuck is bool))
+        && (!('errorCode' in data) || (data.errorCode is string && data.errorCode.size() <= 30))
+        && (!('source' in data) || (data.source is string && data.source in ['Customer portal', 'Staff desk']));
     }
 
     // ===== Entity Validation Blueprints (strict key allowlists prevent shadow fields on both create and update) =====
@@ -122,7 +146,8 @@ service cloud.firestore {
           'siteAddress', 'category', 'priority', 'description',
           'preferredDate', 'preferredTimeSlot', 'technician', 'status',
           'rating', 'slaHours', 'createdAt', 'createdByUid', 'createdByName',
-          'updatedAt', 'updatedByName'
+          'updatedAt', 'updatedByName',
+          'symptoms', 'floorLevel', 'liftUsable', 'personStuck', 'errorCode', 'source'
         ])
         && data.ticketNo is string
         && data.ticketNo.size() >= 14
@@ -164,7 +189,8 @@ service cloud.firestore {
         && data.updatedAt is timestamp
         && data.updatedByName is string
         && data.updatedByName.size() >= 1
-        && data.updatedByName.size() <= 100;
+        && data.updatedByName.size() <= 100
+        && isValidOptionalTicketFields(data);
     }
 
     function isValidComment(data) {
@@ -323,6 +349,11 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isOwnTicket(ticketId) {
+      return exists(/databases/$(database)/documents/tickets/$(ticketId))
+        && get(/databases/$(database)/documents/tickets/$(ticketId)).data.createdByUid == request.auth.uid;
+    }
+
     // ===== /users/{uid} (PII isolated: self or admin only) =====
     match /users/{uid} {
       allow get: if isVerifiedSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
@@ -336,7 +367,7 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           (isBootstrappedAdmin() && incoming().role == 'admin') ||
-          (!isBootstrappedAdmin() && incoming().role == 'viewer')
+          (!isBootstrappedAdmin() && incoming().role == 'customer')
         );
 
       allow update: if isVerifiedSignedIn()
@@ -351,21 +382,36 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // ===== /tickets/{ticketId} =====
+    // ===== /tickets/{ticketId} (Staff see all; customers see and manage only their own) =====
     match /tickets/{ticketId} {
-      allow get: if isTeamReader() && isValidId(ticketId);
-      allow list: if isTeamReader();
+      allow get: if isValidId(ticketId) && (
+        isTeamReader() ||
+        (isCustomer() && existing().createdByUid == request.auth.uid)
+      );
 
-      allow create: if isMemberOrAdmin()
-        && isValidId(ticketId)
+      allow list: if isTeamReader() || (
+        isCustomer() && existing().createdByUid == request.auth.uid
+      );
+
+      allow create: if isValidId(ticketId)
         && isValidTicket(incoming())
         && incoming().createdByUid == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
-        && incoming().rating == 0;
+        && incoming().rating == 0
+        && isValidSlaForPriority(incoming().priority, incoming().slaHours)
+        && (
+          isMemberOrAdmin() ||
+          (
+            isCustomer()
+            && incoming().status == 'Open'
+            && incoming().technician == ''
+            && incoming().projectId == ''
+            && incoming().projectCode == ''
+          )
+        );
 
-      allow update: if isMemberOrAdmin()
-        && isValidId(ticketId)
+      allow update: if isValidId(ticketId)
         && isValidTicket(incoming())
         && incoming().ticketNo == existing().ticketNo
         && incoming().createdAt == existing().createdAt
@@ -374,49 +420,67 @@ service cloud.firestore {
         && incoming().updatedAt == request.time
         && (
           isAdmin() ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'updatedByName']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['technician', 'status', 'updatedAt', 'updatedByName']) ||
-          incoming().diff(existing()).affectedKeys().hasOnly(['technician', 'updatedAt', 'updatedByName']) ||
+          (isMemberOrAdmin() && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'updatedByName']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['technician', 'status', 'updatedAt', 'updatedByName']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['technician', 'updatedAt', 'updatedByName']) ||
+            (
+              existing().status in ['Resolved', 'Closed'] &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'updatedAt', 'updatedByName'])
+            )
+          )) ||
           (
-            existing().status in ['Resolved', 'Closed'] &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'updatedAt', 'updatedByName'])
+            isCustomer()
+            && existing().createdByUid == request.auth.uid
+            && existing().status in ['Resolved', 'Closed']
+            && incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'updatedAt', 'updatedByName'])
           )
         );
 
       allow delete: if false;
 
       match /comments/{commentId} {
-        allow get: if isTeamReader() && isValidId(ticketId) && isValidId(commentId);
-        allow list: if isTeamReader() && exists(/databases/$(database)/documents/tickets/$(ticketId));
+        allow get: if isValidId(ticketId) && isValidId(commentId) && (
+          isTeamReader() || (isCustomer() && isOwnTicket(ticketId))
+        );
+        allow list: if (isTeamReader() && exists(/databases/$(database)/documents/tickets/$(ticketId)))
+          || (isCustomer() && isOwnTicket(ticketId));
 
-        allow create: if isMemberOrAdmin()
-          && isValidId(ticketId)
+        allow create: if isValidId(ticketId)
           && isValidId(commentId)
           && isValidComment(incoming())
-          && exists(/databases/$(database)/documents/tickets/$(ticketId))
           && incoming().authorUid == request.auth.uid
-          && incoming().createdAt == request.time;
+          && incoming().createdAt == request.time
+          && (
+            (isMemberOrAdmin() && exists(/databases/$(database)/documents/tickets/$(ticketId))) ||
+            (isCustomer() && isOwnTicket(ticketId))
+          );
 
         allow update, delete: if false;
       }
 
       match /history/{historyId} {
-        allow get: if isTeamReader() && isValidId(ticketId) && isValidId(historyId);
-        allow list: if isTeamReader() && exists(/databases/$(database)/documents/tickets/$(ticketId));
+        allow get: if isValidId(ticketId) && isValidId(historyId) && (
+          isTeamReader() || (isCustomer() && isOwnTicket(ticketId))
+        );
+        allow list: if (isTeamReader() && exists(/databases/$(database)/documents/tickets/$(ticketId)))
+          || (isCustomer() && isOwnTicket(ticketId));
 
-        allow create: if isMemberOrAdmin()
-          && isValidId(ticketId)
+        allow create: if isValidId(ticketId)
           && isValidId(historyId)
           && isValidHistoryEntry(incoming())
-          && exists(/databases/$(database)/documents/tickets/$(ticketId))
           && incoming().authorUid == request.auth.uid
-          && incoming().createdAt == request.time;
+          && incoming().createdAt == request.time
+          && (
+            (isMemberOrAdmin() && exists(/databases/$(database)/documents/tickets/$(ticketId))) ||
+            (isCustomer() && isOwnTicket(ticketId) && incoming().action in ['Ticket created', 'Rating recorded'])
+          );
 
         allow update, delete: if false;
       }
     }
 
-    // ===== /projects/{projectId} =====
+    // ===== /projects/{projectId} (Staff only — isolated from customers) =====
     match /projects/{projectId} {
       allow get: if isTeamReader() && isValidId(projectId);
       allow list: if isTeamReader();
@@ -461,7 +525,7 @@ service cloud.firestore {
       }
     }
 
-    // ===== /settings/shaftCalculator (Admin-writable only) =====
+    // ===== /settings/shaftCalculator (Staff read, Admin write) =====
     match /settings/{settingId} {
       allow get: if isTeamReader() && isValidId(settingId) && settingId == 'shaftCalculator';
       allow list: if false;
@@ -477,22 +541,29 @@ service cloud.firestore {
 
     // ===== /counters/{counterId} (atomic ticket/project numbering) =====
     match /counters/{counterId} {
-      allow get: if isMemberOrAdmin() && isValidId(counterId);
+      allow get: if isValidId(counterId) && (
+        isMemberOrAdmin() ||
+        (isCustomer() && counterId.matches('^ticket_[0-9]{6}$'))
+      );
       allow list: if false;
 
-      allow create: if isMemberOrAdmin()
-        && isValidId(counterId)
-        && counterId.matches('^(ticket_[0-9]{6}|project_[0-9]{4})$')
+      allow create: if isValidId(counterId)
         && isValidCounter(incoming())
         && incoming().count == 1
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          (isMemberOrAdmin() && counterId.matches('^(ticket_[0-9]{6}|project_[0-9]{4})$')) ||
+          (isCustomer() && counterId.matches('^ticket_[0-9]{6}$'))
+        );
 
-      allow update: if isMemberOrAdmin()
-        && isValidId(counterId)
-        && counterId.matches('^(ticket_[0-9]{6}|project_[0-9]{4})$')
+      allow update: if isValidId(counterId)
         && isValidCounter(incoming())
         && incoming().count == existing().count + 1
-        && incoming().updatedAt == request.time;
+        && incoming().updatedAt == request.time
+        && (
+          (isMemberOrAdmin() && counterId.matches('^(ticket_[0-9]{6}|project_[0-9]{4})$')) ||
+          (isCustomer() && counterId.matches('^ticket_[0-9]{6}$'))
+        );
 
       allow delete: if false;
     }

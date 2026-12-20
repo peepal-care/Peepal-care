@@ -21,7 +21,8 @@ interface TeamModalProps {
 const ROLE_LABELS: Record<UserRole, string> = {
   admin: 'Owner / Admin',
   member: 'Team member',
-  viewer: 'Viewer',
+  viewer: 'Viewer (read-only staff)',
+  customer: 'Customer (self-service)',
 };
 
 export const TeamModal: React.FC<TeamModalProps> = ({ open, onClose, currentUid }) => {
@@ -155,7 +156,7 @@ export const TeamModal: React.FC<TeamModalProps> = ({ open, onClose, currentUid 
                           onChange={(e) => handleRoleChange(member, e.target.value as UserRole)}
                           className="min-h-[44px] px-3 py-2 rounded-[10px] bg-[#000B3F] border border-[rgba(242,195,110,0.3)] text-[#F4EEDF] text-sm cursor-pointer disabled:opacity-50"
                         >
-                          {(['admin', 'member', 'viewer'] as UserRole[]).map((r) => (
+                          {(['admin', 'member', 'viewer', 'customer'] as UserRole[]).map((r) => (
                             <option key={r} value={r}>
                               {ROLE_LABELS[r]}
                             </option>
@@ -170,7 +171,7 @@ export const TeamModal: React.FC<TeamModalProps> = ({ open, onClose, currentUid 
           )}
 
           <p className="text-xs text-[#B9C1DC] leading-relaxed">
-            Anyone new who signs in starts as a Viewer (read-only) until you switch them to Team member or Owner / Admin.
+            New accounts start as Customer (self-service) so they can raise and track their own lift requests right away. Promote Peepal staff to Team member or Owner / Admin here.
           </p>
         </div>
       </div>
