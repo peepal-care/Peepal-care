@@ -361,12 +361,6 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
               )}
             </div>
             <div>
-              <div className="text-xs text-[#B9C1DC]">Linked project</div>
-              <div className="text-[#F4EEDF] mt-0.5 tabular-nums">
-                {ticket.projectCode || 'None'}
-              </div>
-            </div>
-            <div>
               <div className="text-xs text-[#B9C1DC]">Preferred visit</div>
               <div className="text-[#F4EEDF] mt-0.5 tabular-nums">
                 {ticket.preferredDate ? formatDateIN(ticket.preferredDate) : 'No date set'} ·{' '}
@@ -565,7 +559,11 @@ export const TicketDetailModal: React.FC<TicketDetailModalProps> = ({
               </div>
               <div className="space-y-2.5 max-h-[320px] overflow-y-auto pr-1">
                 {history.length === 0 ? (
-                  <p className="text-xs text-[#B9C1DC] py-2">No history entries yet.</p>
+                  <p className="text-xs text-[#B9C1DC] py-2">
+                    {ticket.createdByUid === 'public'
+                      ? 'Submitted via customer portal (no login).'
+                      : 'No history entries yet.'}
+                  </p>
                 ) : (
                   history.map((item) => (
                     <div

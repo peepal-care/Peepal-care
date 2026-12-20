@@ -1,9 +1,7 @@
 import React, { useMemo } from 'react';
-import { Plus, Star, AlertTriangle, Clock, FolderKanban, Wrench } from 'lucide-react';
+import { Plus, Star, AlertTriangle, Clock, Wrench } from 'lucide-react';
 import {
-  PROJECT_STAGES,
   PRIORITY_RANK,
-  Project,
   Ticket,
   computeTicketSla,
   formatDateIN,
@@ -15,26 +13,20 @@ import { EmptyState } from './EmptyState';
 
 interface DashboardViewProps {
   tickets: Ticket[];
-  projects: Project[];
   nowMs: number;
   canWrite: boolean;
   onRaiseTicket: () => void;
-  onNewProject: () => void;
   onOpenTicket: (ticketId: string) => void;
   onViewAllTickets: () => void;
-  onViewAllProjects: () => void;
 }
 
 export const DashboardView: React.FC<DashboardViewProps> = ({
   tickets,
-  projects,
   nowMs,
   canWrite,
   onRaiseTicket,
-  onNewProject,
   onOpenTicket,
   onViewAllTickets,
-  onViewAllProjects,
 }) => {
   const stats = useMemo(() => {
     const openTickets = tickets.filter((t) => isOpenStatus(t.status));
@@ -42,7 +34,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       (t) => t.priority === 'Emergency' || t.priority === 'High'
     );
     const pastSla = openTickets.filter((t) => computeTicketSla(t, nowMs).isPast);
-    const activeProjects = projects.filter((p) => p.progressPercent < 100);
     const rated = tickets.filter((t) => t.rating >= 1 && t.rating <= 5);
     const avgRating =
       rated.length > 0
@@ -53,11 +44,10 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       openCount: openTickets.length,
       urgentOpenCount: urgentOpen.length,
       pastSlaCount: pastSla.length,
-      activeProjectsCount: activeProjects.length,
       avgRating,
       ratedCount: rated.length,
     };
-  }, [tickets, projects, nowMs]);
+  }, [tickets, nowMs]);
 
   const attentionTickets = useMemo(() => {
     return tickets
@@ -73,17 +63,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
       })
       .slice(0, 6);
   }, [tickets, nowMs]);
-
-  const stageCounts = useMemo(() => {
-    const counts = PROJECT_STAGES.map((name, index) => ({ index, name, count: 0 }));
-    for (const project of projects) {
-      const idx = Math.max(0, Math.min(PROJECT_STAGES.length - 1, project.currentStageIndex));
-      counts[idx].count += 1;
-    }
-    return counts;
-  }, [projects]);
-
-  const maxStageCount = Math.max(1, ...stageCounts.map((s) => s.count));
 
   const todayFormatted = new Date(nowMs).toLocaleDateString('en-GB', {
     weekday: 'long',
@@ -111,19 +90,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
             <Plus className="w-4 h-4" />
             <span>Raise a ticket</span>
           </button>
-          <button
-            type="button"
-            onClick={onNewProject}
-            className="min-h-[44px] px-5 py-2.5 rounded-[12px] bg-[#001A80] text-[#F4EEDF] font-medium text-sm border border-[rgba(242,195,110,0.35)] hover:border-[#F2C36E] transition-colors inline-flex items-center gap-2 cursor-pointer whitespace-nowrap"
-          >
-            <FolderKanban className="w-4 h-4 text-[#F2C36E]" />
-            <span>New project</span>
-          </button>
         </div>
       </div>
 
-      {/* 5 KPI tiles */}
-      <section aria-label="Key metrics" className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-3 sm:gap-4">
+      {/* 4 KPI tiles */}
+      <section aria-label="Key metrics" className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
         <div className="rounded-[14px] bg-[#001670] border border-[rgba(242,195,110,0.25)] p-4 sm:p-5">
           <div className="flex items-center justify-between text-xs text-[#B9C1DC] mb-2">
             <span>Open tickets</span>
@@ -169,19 +140,6 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 
         <div className="rounded-[14px] bg-[#001670] border border-[rgba(242,195,110,0.25)] p-4 sm:p-5">
           <div className="flex items-center justify-between text-xs text-[#B9C1DC] mb-2">
-            <span>Active projects</span>
-            <FolderKanban className="w-4 h-4 text-[#F2C36E]" aria-hidden="true" />
-          </div>
-          <div className="text-3xl font-semibold text-[#F4EEDF] tabular-nums">
-            {stats.activeProjectsCount}
-          </div>
-          <div className="text-xs text-[#B9C1DC] mt-1">
-            {projects.length} total projects
-          </div>
-        </div>
-
-        <div className="col-span-2 md:col-span-1 rounded-[14px] bg-[#001670] border border-[rgba(242,195,110,0.25)] p-4 sm:p-5">
-          <div className="flex items-center justify-between text-xs text-[#B9C1DC] mb-2">
             <span>Avg. service rating</span>
             <Star className="w-4 h-4 text-[#F2C36E]" aria-hidden="true" />
           </div>
@@ -196,13 +154,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </div>
       </section>
 
-      {/* Main two-column dashboard grid */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Tickets needing attention */}
-        <section className="lg:col-span-7 space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-2xl sm:text-[26px] font-bold text-[#F4EEDF]">
-              Tickets needing attention
+      {/* Tickets needing attention */}
+      <section className="space-y-4">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="font-display text-2xl sm:text-[26px] font-bold text-[#F4EEDF]">
+            Tickets needing attention
             </h2>
             {tickets.length > 0 && (
               <button
@@ -292,76 +248,7 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
               })}
             </div>
           )}
-        </section>
-
-        {/* Projects by stage */}
-        <section className="lg:col-span-5 space-y-4">
-          <div className="flex items-center justify-between gap-3">
-            <h2 className="font-display text-2xl sm:text-[26px] font-bold text-[#F4EEDF]">
-              Projects by stage
-            </h2>
-            {projects.length > 0 && (
-              <button
-                type="button"
-                onClick={onViewAllProjects}
-                className="text-sm text-[#F2C36E] hover:underline min-h-[44px] px-2 cursor-pointer whitespace-nowrap"
-              >
-                View all
-              </button>
-            )}
-          </div>
-
-          <div className="rounded-[16px] bg-[#001670] border border-[rgba(242,195,110,0.25)] p-5">
-            {projects.length === 0 ? (
-              <div className="py-6 text-center space-y-3">
-                <p className="text-sm text-[#B9C1DC]">
-                  No installation projects logged yet. Once added, counts appear across all 12 stages.
-                </p>
-                {canWrite && (
-                  <button
-                    type="button"
-                    onClick={onNewProject}
-                    className="min-h-[44px] px-5 py-2.5 rounded-[12px] bg-[#001A80] text-[#F2C36E] border border-[rgba(242,195,110,0.35)] hover:border-[#F2C36E] text-sm font-medium cursor-pointer"
-                  >
-                    New project
-                  </button>
-                )}
-              </div>
-            ) : (
-              <div className="space-y-3">
-                {stageCounts.map((stage) => {
-                  const pct = stage.count === 0 ? 0 : Math.max(8, (stage.count / maxStageCount) * 100);
-                  return (
-                    <div key={stage.index} className="space-y-1">
-                      <div className="flex items-baseline justify-between gap-3 text-xs">
-                        <span className="text-[#F4EEDF] truncate">
-                          <span className="text-[#B9C1DC] tabular-nums mr-1.5">
-                            {String(stage.index + 1).padStart(2, '0')}
-                          </span>
-                          {stage.name}
-                        </span>
-                        <span
-                          className={`tabular-nums font-medium shrink-0 ${
-                            stage.count > 0 ? 'text-[#F2C36E]' : 'text-[#B9C1DC]'
-                          }`}
-                        >
-                          {stage.count}
-                        </span>
-                      </div>
-                      <div className="h-2 rounded-full bg-[#000B3F] overflow-hidden">
-                        <div
-                          className="h-full rounded-full bg-[#F2C36E] transition-all duration-300"
-                          style={{ width: `${pct}%` }}
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        </section>
-      </div>
+      </section>
     </div>
   );
 };

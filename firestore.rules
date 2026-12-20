@@ -395,15 +395,24 @@ service cloud.firestore {
 
       allow create: if isValidId(ticketId)
         && isValidTicket(incoming())
-        && incoming().createdByUid == request.auth.uid
         && incoming().createdAt == request.time
         && incoming().updatedAt == request.time
         && incoming().rating == 0
         && isValidSlaForPriority(incoming().priority, incoming().slaHours)
         && (
-          isMemberOrAdmin() ||
+          (isMemberOrAdmin() && incoming().createdByUid == request.auth.uid) ||
           (
             isCustomer()
+            && incoming().createdByUid == request.auth.uid
+            && incoming().status == 'Open'
+            && incoming().technician == ''
+            && incoming().projectId == ''
+            && incoming().projectCode == ''
+          ) ||
+          (
+            request.auth == null
+            && incoming().createdByUid == 'public'
+            && incoming().source == 'Customer portal'
             && incoming().status == 'Open'
             && incoming().technician == ''
             && incoming().projectId == ''

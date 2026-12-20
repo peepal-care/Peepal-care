@@ -44,7 +44,7 @@ export const TicketsView: React.FC<TicketsViewProps> = ({
       if (priorityFilter !== 'All' && t.priority !== priorityFilter) return false;
       if (categoryFilter !== 'All' && t.category !== categoryFilter) return false;
       if (q) {
-        const hay = `${t.ticketNo} ${t.customerName} ${t.phone} ${t.siteAddress} ${t.technician} ${t.projectCode}`.toLowerCase();
+        const hay = `${t.ticketNo} ${t.customerName} ${t.phone} ${t.siteAddress} ${t.technician}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -57,7 +57,6 @@ export const TicketsView: React.FC<TicketsViewProps> = ({
       'Source',
       'Customer',
       'Phone',
-      'Linked Project',
       'Site Address',
       'Category',
       'Priority',
@@ -81,7 +80,6 @@ export const TicketsView: React.FC<TicketsViewProps> = ({
         t.source || 'Staff desk',
         t.customerName,
         t.phone,
-        t.projectCode,
         t.siteAddress,
         t.category,
         t.priority,
@@ -255,11 +253,6 @@ export const TicketsView: React.FC<TicketsViewProps> = ({
                       <span className="text-base font-medium text-[#F4EEDF]">
                         {ticket.customerName}
                       </span>
-                      {ticket.projectCode && (
-                        <span className="text-xs text-[#B9C1DC] tabular-nums">
-                          · {ticket.projectCode}
-                        </span>
-                      )}
                     </div>
                     <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
                       <span

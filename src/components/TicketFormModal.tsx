@@ -15,7 +15,6 @@ import {
   LIMITS,
   LiftUsability,
   PRIORITY_SLA_HOURS,
-  Project,
   TICKET_CATEGORIES,
   TICKET_PRIORITIES,
   TIME_SLOTS,
@@ -29,7 +28,6 @@ import {
 } from '../types';
 
 export interface TicketPrefill {
-  projectId?: string;
   category?: TicketCategory;
   description?: string;
 }
@@ -37,7 +35,6 @@ export interface TicketPrefill {
 interface TicketFormModalProps {
   open: boolean;
   onClose: () => void;
-  projects: Project[];
   prefill?: TicketPrefill | null;
   currentUser: { uid: string; name: string };
   canWrite: boolean;
@@ -47,7 +44,6 @@ interface TicketFormModalProps {
 export const TicketFormModal: React.FC<TicketFormModalProps> = ({
   open,
   onClose,
-  projects,
   prefill,
   currentUser,
   canWrite,
@@ -55,7 +51,6 @@ export const TicketFormModal: React.FC<TicketFormModalProps> = ({
 }) => {
   const [customerName, setCustomerName] = useState('');
   const [phone, setPhone] = useState('');
-  const [projectId, setProjectId] = useState('');
   const [siteAddress, setSiteAddress] = useState('');
   const [category, setCategory] = useState<TicketCategory>('Service request');
   const [priority, setPriority] = useState<TicketPriority>('Normal');
@@ -88,32 +83,9 @@ export const TicketFormModal: React.FC<TicketFormModalProps> = ({
     setFloorLevel('');
     setLiftUsable('');
     setErrorCode('');
-
-    if (prefill?.projectId) {
-      const matched = projects.find((p) => p.id === prefill.projectId);
-      if (matched) {
-        setProjectId(matched.id);
-        setCustomerName(matched.customerName);
-        setPhone(matched.phone);
-        setSiteAddress(matched.siteAddress);
-        return;
-      }
-    }
-    setProjectId('');
-  }, [open, prefill, projects]);
+  }, [open, prefill]);
 
   if (!open) return null;
-
-  const handleProjectChange = (nextProjectId: string) => {
-    setProjectId(nextProjectId);
-    if (!nextProjectId) return;
-    const matched = projects.find((p) => p.id === nextProjectId);
-    if (matched) {
-      setCustomerName(matched.customerName);
-      setPhone(matched.phone);
-      setSiteAddress(matched.siteAddress);
-    }
-  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -156,7 +128,6 @@ export const TicketFormModal: React.FC<TicketFormModalProps> = ({
       });
 
       const ticketNo = `TKT-${prefix}-${String(nextCount).padStart(3, '0')}`;
-      const linkedProject = projects.find((p) => p.id === projectId);
       const initialStatus: TicketStatus = techTrim ? 'Assigned' : 'Open';
       const slaHours = PRIORITY_SLA_HOURS[priority];
 
@@ -164,8 +135,8 @@ export const TicketFormModal: React.FC<TicketFormModalProps> = ({
         ticketNo,
         customerName: name.slice(0, LIMITS.customerName),
         phone: phoneTrim.slice(0, LIMITS.phone),
-        projectId: linkedProject ? linkedProject.id : '',
-        projectCode: linkedProject ? linkedProject.projectCode : '',
+        projectId: '',
+        projectCode: '',
         siteAddress: siteTrim.slice(0, LIMITS.siteAddress),
         category,
         priority,
@@ -258,24 +229,6 @@ export const TicketFormModal: React.FC<TicketFormModalProps> = ({
               {error}
             </div>
           )}
-
-          <div>
-            <label className="block text-xs font-medium text-[#B9C1DC] mb-1.5">
-              Linked project (optional)
-            </label>
-            <select
-              value={projectId}
-              onChange={(e) => handleProjectChange(e.target.value)}
-              className="w-full min-h-[44px] px-3 py-2 rounded-[10px] bg-[#000B3F] border border-[rgba(242,195,110,0.25)] text-[#F4EEDF] text-sm"
-            >
-              <option value="">None — standalone ticket</option>
-              {projects.map((p) => (
-                <option key={p.id} value={p.id}>
-                  {p.projectCode} — {p.customerName}
-                </option>
-              ))}
-            </select>
-          </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>

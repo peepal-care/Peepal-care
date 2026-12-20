@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { onAuthStateChanged, signOut, User } from 'firebase/auth';
+import { onAuthStateChanged, signInWithPopup, signOut, User } from 'firebase/auth';
 import {
   collection,
   doc,
@@ -15,18 +15,19 @@ import {
 import {
   LayoutDashboard,
   Wrench,
-  FolderKanban,
   Ruler,
   LogOut,
   Users,
   Eye,
   WifiOff,
   ChevronDown,
+  LogIn,
 } from 'lucide-react';
 import {
   auth,
   BOOTSTRAPPED_ADMIN_EMAIL,
   db,
+  googleProvider,
   handleFirestoreError,
   isQuotaExceededError,
   OperationType,
@@ -35,33 +36,27 @@ import {
 import {
   DEFAULT_CALCULATOR_SETTINGS,
   LIMITS,
-  Project,
   ShaftCalculatorSettings,
   Ticket,
   UserProfile,
   UserRole,
 } from './types';
 import { PeepalLogo } from './components/PeepalLogo';
-import { AuthGate } from './components/AuthGate';
 import { DashboardView } from './components/DashboardView';
 import { TicketsView } from './components/TicketsView';
 import { TicketFormModal, TicketPrefill } from './components/TicketFormModal';
 import { TicketDetailModal } from './components/TicketDetailModal';
-import { ProjectsView } from './components/ProjectsView';
-import { ProjectFormModal } from './components/ProjectFormModal';
-import { ProjectDetailModal } from './components/ProjectDetailModal';
 import { ShaftCalculatorView } from './components/ShaftCalculatorView';
 import { CustomerPortalView } from './components/CustomerPortalView';
 import { CustomerTicketModal } from './components/CustomerTicketModal';
 import { TeamModal } from './components/TeamModal';
 
-type NavTab = 'dashboard' | 'tickets' | 'projects' | 'calculator';
+type NavTab = 'dashboard' | 'tickets' | 'calculator';
 type SyncState = 'synced' | 'connecting' | 'error';
 
 const NAV_ITEMS: { id: NavTab; label: string; shortLabel: string; icon: React.ComponentType<{ className?: string }> }[] = [
   { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dashboard', icon: LayoutDashboard },
   { id: 'tickets', label: 'Tickets', shortLabel: 'Tickets', icon: Wrench },
-  { id: 'projects', label: 'Projects', shortLabel: 'Projects', icon: FolderKanban },
   { id: 'calculator', label: 'Shaft calculator', shortLabel: 'Shaft', icon: Ruler },
 ];
 
@@ -73,25 +68,23 @@ export default function App() {
 
   const [activeTab, setActiveTab] = useState<NavTab>('dashboard');
   const [tickets, setTickets] = useState<Ticket[]>([]);
-  const [projects, setProjects] = useState<Project[]>([]);
   const [calcSettings, setCalcSettings] = useState<ShaftCalculatorSettings>(
     DEFAULT_CALCULATOR_SETTINGS
   );
 
   const [ticketsLoaded, setTicketsLoaded] = useState(false);
-  const [projectsLoaded, setProjectsLoaded] = useState(false);
   const [dataTimedOut, setDataTimedOut] = useState(false);
   const [syncError, setSyncError] = useState<string>('');
   const [quotaNotice, setQuotaNotice] = useState(false);
 
   const [selectedTicketId, setSelectedTicketId] = useState<string | null>(null);
-  const [selectedProjectId, setSelectedProjectId] = useState<string | null>(null);
   const [ticketFormOpen, setTicketFormOpen] = useState(false);
   const [ticketPrefill, setTicketPrefill] = useState<TicketPrefill | null>(null);
-  const [projectFormOpen, setProjectFormOpen] = useState(false);
   const [teamModalOpen, setTeamModalOpen] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [notice, setNotice] = useState('');
+  const [signingIn, setSigningIn] = useState(false);
+  const [signInError, setSignInError] = useState('');
 
   const [nowMs, setNowMs] = useState(() => Date.now());
   const userMenuRef = useRef<HTMLDivElement | null>(null);
@@ -127,13 +120,10 @@ export default function App() {
       if (!user) {
         setProfile(null);
         setTickets([]);
-        setProjects([]);
         setTicketsLoaded(false);
-        setProjectsLoaded(false);
         setDataTimedOut(false);
         setSyncError('');
         setSelectedTicketId(null);
-        setSelectedProjectId(null);
       }
     });
     return unsub;
@@ -223,8 +213,7 @@ export default function App() {
       setDataTimedOut(false);
       return;
     }
-    const allLoaded = isCustomer ? ticketsLoaded : ticketsLoaded && projectsLoaded;
-    if (allLoaded) {
+    if (ticketsLoaded) {
       setDataTimedOut(false);
       return;
     }
@@ -232,7 +221,7 @@ export default function App() {
       setDataTimedOut(true);
     }, 10000);
     return () => window.clearTimeout(timer);
-  }, [profile, isCustomer, ticketsLoaded, projectsLoaded]);
+  }, [profile, ticketsLoaded]);
 
   // Live Firestore subscriptions gated on authenticated profile and role
   useEffect(() => {
@@ -240,8 +229,6 @@ export default function App() {
 
     if (profile.role === 'customer') {
       // Customers only read their own tickets; sorted client-side to avoid requiring a composite index.
-      setProjects([]);
-      setProjectsLoaded(true);
       const myTicketsQuery = query(
         collection(db, 'tickets'),
         where('createdByUid', '==', authUser.uid),
@@ -296,28 +283,6 @@ export default function App() {
       }
     );
 
-    const projectsQuery = query(
-      collection(db, 'projects'),
-      orderBy('createdAt', 'desc'),
-      limit(100)
-    );
-    const unsubProjects = onSnapshot(
-      projectsQuery,
-      (snap) => {
-        setProjects(
-          snap.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Project, 'id'>) }))
-        );
-        setProjectsLoaded(true);
-        setSyncError('');
-      },
-      (err) => {
-        setProjectsLoaded(true);
-        if (isQuotaExceededError(err)) setQuotaNotice(true);
-        setSyncError('Not saving');
-        handleFirestoreError(err, OperationType.LIST, 'projects');
-      }
-    );
-
     const settingsRef = doc(db, 'settings', 'shaftCalculator');
     const unsubSettings = onSnapshot(
       settingsRef,
@@ -339,7 +304,6 @@ export default function App() {
 
     return () => {
       unsubTickets();
-      unsubProjects();
       unsubSettings();
     };
   }, [authReady, authUser, profile?.uid, profile?.role]);
@@ -358,14 +322,9 @@ export default function App() {
     [tickets, selectedTicketId]
   );
 
-  const selectedProject = useMemo(
-    () => projects.find((p) => p.id === selectedProjectId) || null,
-    [projects, selectedProjectId]
-  );
-
   const syncState: SyncState = syncError
     ? 'error'
-    : (isCustomer ? ticketsLoaded : ticketsLoaded && projectsLoaded)
+    : ticketsLoaded
       ? 'synced'
       : 'connecting';
 
@@ -391,30 +350,77 @@ export default function App() {
     setTicketFormOpen(true);
   };
 
-  const handleOpenNewProject = () => {
-    if (!canWrite) {
-      showNotice('You have view-only access. Ask an Owner/Admin to grant editing rights.');
-      return;
-    }
-    setProjectFormOpen(true);
-  };
-
   const handleSignOut = async () => {
     setUserMenuOpen(false);
     await signOut(auth);
   };
 
-  if (!authReady) {
+  const handleStaffSignIn = async () => {
+    setSigningIn(true);
+    setSignInError('');
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch (err) {
+      const code =
+        typeof err === 'object' && err !== null && 'code' in err
+          ? String((err as { code?: unknown }).code)
+          : '';
+      if (code === 'auth/popup-closed-by-user' || code === 'auth/cancelled-popup-request') {
+        setSignInError('');
+      } else if (code === 'auth/popup-blocked') {
+        setSignInError('Sign-in popup was blocked by your browser. Please allow popups and try again.');
+      } else {
+        setSignInError("Couldn't sign in right now. Please try again.");
+      }
+    } finally {
+      setSigningIn(false);
+    }
+  };
+
+  if (!authReady || !authUser) {
     return (
-      <div className="min-h-screen bg-[#000B3F] flex flex-col items-center justify-center gap-4 px-6">
-        <PeepalLogo size="lg" />
-        <p className="text-sm text-[#B9C1DC]">Connecting to Peepal Service Desk…</p>
+      <div className="min-h-screen bg-[#000B3F] text-[#F4EEDF] flex flex-col overflow-x-hidden">
+        <header className="sticky top-0 z-30 bg-[#001670]/95 backdrop-blur-md border-b border-[rgba(242,195,110,0.25)]">
+          <div className="max-w-[1320px] mx-auto px-3 sm:px-6 h-16 flex items-center justify-between gap-3">
+            <div className="shrink-0">
+              <PeepalLogo size="sm" />
+            </div>
+            <button
+              type="button"
+              onClick={handleStaffSignIn}
+              disabled={signingIn || !authReady}
+              className="min-h-[44px] px-3.5 py-2 rounded-[10px] bg-[#001A80] border border-[rgba(242,195,110,0.28)] hover:border-[#F2C36E] text-xs sm:text-sm font-medium text-[#F4EEDF] inline-flex items-center gap-2 cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed whitespace-nowrap shrink-0"
+            >
+              <LogIn className="w-4 h-4 text-[#F2C36E]" aria-hidden="true" />
+              <span>{signingIn ? 'Signing in…' : 'Staff sign-in'}</span>
+            </button>
+          </div>
+        </header>
+
+        <div className="max-w-[1320px] w-full mx-auto px-4 sm:px-6 pt-4 empty:hidden">
+          {signInError && (
+            <div
+              role="alert"
+              className="max-w-2xl mx-auto px-4 py-3 rounded-[12px] bg-[#FF7A6B]/12 border border-[#FF7A6B]/40 text-[#FF7A6B] text-sm"
+            >
+              {signInError}
+            </div>
+          )}
+        </div>
+
+        <main className="pb-10 flex-1 max-w-[1320px] w-full mx-auto px-4 sm:px-6 py-6 sm:py-8">
+          <CustomerPortalView
+            tickets={[]}
+            currentUser={null}
+            onOpenTicket={() => {}}
+          />
+        </main>
+
+        <footer className="border-t border-[rgba(242,195,110,0.14)] py-5 px-6 text-center text-xs text-[#B9C1DC]">
+          Peepal Elevators, Bengaluru · A venture of Peepal Group
+        </footer>
       </div>
     );
-  }
-
-  if (!authUser) {
-    return <AuthGate />;
   }
 
   if (!profile) {
@@ -635,14 +641,11 @@ export default function App() {
             {activeTab === 'dashboard' && (
               <DashboardView
                 tickets={tickets}
-                projects={projects}
                 nowMs={nowMs}
                 canWrite={canWrite}
                 onRaiseTicket={() => handleOpenRaiseTicket()}
-                onNewProject={handleOpenNewProject}
                 onOpenTicket={(id) => setSelectedTicketId(id)}
                 onViewAllTickets={() => setActiveTab('tickets')}
-                onViewAllProjects={() => setActiveTab('projects')}
               />
             )}
 
@@ -653,15 +656,6 @@ export default function App() {
                 canWrite={canWrite}
                 onRaiseTicket={() => handleOpenRaiseTicket()}
                 onOpenTicket={(id) => setSelectedTicketId(id)}
-              />
-            )}
-
-            {activeTab === 'projects' && (
-              <ProjectsView
-                projects={projects}
-                canWrite={canWrite}
-                onNewProject={handleOpenNewProject}
-                onOpenProject={(id) => setSelectedProjectId(id)}
               />
             )}
 
@@ -691,7 +685,7 @@ export default function App() {
       {isStaff && (
         <nav
           aria-label="Mobile navigation"
-          className="mobile-bottom-tabs hidden fixed bottom-0 inset-x-0 z-30 grid-cols-4 bg-[#001670]/98 backdrop-blur-md border-t border-[rgba(242,195,110,0.25)]"
+          className="mobile-bottom-tabs hidden fixed bottom-0 inset-x-0 z-30 grid-cols-3 bg-[#001670]/98 backdrop-blur-md border-t border-[rgba(242,195,110,0.25)]"
         >
           {NAV_ITEMS.map((item) => {
             const Icon = item.icon;
@@ -732,7 +726,6 @@ export default function App() {
               setTicketFormOpen(false);
               setTicketPrefill(null);
             }}
-            projects={projects}
             prefill={ticketPrefill}
             currentUser={currentUser}
             canWrite={canWrite}
@@ -747,33 +740,6 @@ export default function App() {
             nowMs={nowMs}
             currentUser={currentUser}
             canWrite={canWrite}
-          />
-
-          <ProjectFormModal
-            open={projectFormOpen}
-            onClose={() => setProjectFormOpen(false)}
-            liftTypes={calcSettings.liftTypes}
-            currentUser={currentUser}
-            canWrite={canWrite}
-            onCreated={(id) => {
-              setSelectedProjectId(id);
-            }}
-          />
-
-          <ProjectDetailModal
-            project={selectedProject}
-            tickets={tickets}
-            onClose={() => setSelectedProjectId(null)}
-            currentUser={currentUser}
-            canWrite={canWrite}
-            onRaiseTicketForProject={(projectId) => {
-              setSelectedProjectId(null);
-              handleOpenRaiseTicket({ projectId });
-            }}
-            onOpenTicket={(ticketId) => {
-              setSelectedProjectId(null);
-              setSelectedTicketId(ticketId);
-            }}
           />
         </>
       )}

@@ -32,8 +32,48 @@ import {
 
 interface CustomerPortalViewProps {
   tickets: Ticket[];
-  currentUser: { uid: string; name: string; email: string };
+  currentUser: { uid: string; name: string; email: string } | null;
   onOpenTicket: (ticketId: string) => void;
+}
+
+interface LocalReceipt {
+  ticketNo: string;
+  category: string;
+  createdAtIso: string;
+}
+
+const LOCAL_RECEIPTS_KEY = 'peepal_customer_receipts_v1';
+
+function loadLocalReceipts(): LocalReceipt[] {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_RECEIPTS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? parsed.slice(0, 10) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveLocalReceipt(receipt: LocalReceipt): LocalReceipt[] {
+  const next = [receipt, ...loadLocalReceipts()].slice(0, 10);
+  try {
+    window.localStorage.setItem(LOCAL_RECEIPTS_KEY, JSON.stringify(next));
+  } catch {
+    // ignore storage quota errors
+  }
+  return next;
+}
+
+function generatePublicTicketNo(prefix: string): string {
+  const arr = new Uint32Array(1);
+  if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
+    window.crypto.getRandomValues(arr);
+  } else {
+    arr[0] = Date.now();
+  }
+  const suffix = String(arr[0] % 1000).padStart(3, '0');
+  return `TKT-${prefix}-${suffix}`;
 }
 
 interface SimpleIssueOption {
@@ -111,13 +151,17 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
   currentUser,
   onOpenTicket,
 }) => {
+  const isGuest = !currentUser;
   const [selectedId, setSelectedId] = useState<string>(SIMPLE_ISSUES[2].id);
-  const [customerName, setCustomerName] = useState(currentUser.name);
+  const [customerName, setCustomerName] = useState(currentUser?.name || '');
   const [phone, setPhone] = useState('');
   const [siteAddress, setSiteAddress] = useState('');
   const [description, setDescription] = useState('');
   const [visitChoice, setVisitChoice] = useState<'asap' | 'tomorrow' | 'pick'>('asap');
   const [customDate, setCustomDate] = useState(offsetISODate(2));
+  const [localReceipts, setLocalReceipts] = useState<LocalReceipt[]>(() =>
+    loadLocalReceipts()
+  );
 
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -125,6 +169,7 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
     id: string;
     ticketNo: string;
     isEmergency: boolean;
+    canOpenLive: boolean;
   } | null>(null);
 
   const selectedIssue =
@@ -185,21 +230,33 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
 
     try {
       const prefix = getTicketNoPrefix();
-      const counterRef = doc(db, 'counters', `ticket_${prefix}`);
-      const nextCount = await runTransaction(db, async (tx) => {
-        const snap = await tx.get(counterRef);
-        const current = snap.exists() ? Number(snap.data().count || 0) : 0;
-        const next = current + 1;
-        tx.set(counterRef, { count: next, updatedAt: serverTimestamp() });
-        return next;
-      });
+      let ticketNo: string;
 
-      const ticketNo = `TKT-${prefix}-${String(nextCount).padStart(3, '0')}`;
+      if (isGuest) {
+        ticketNo = generatePublicTicketNo(prefix);
+      } else {
+        const counterRef = doc(db, 'counters', `ticket_${prefix}`);
+        const nextCount = await runTransaction(db, async (tx) => {
+          const snap = await tx.get(counterRef);
+          const current = snap.exists() ? Number(snap.data().count || 0) : 0;
+          const next = current + 1;
+          tx.set(counterRef, { count: next, updatedAt: serverTimestamp() });
+          return next;
+        });
+        ticketNo = `TKT-${prefix}-${String(nextCount).padStart(3, '0')}`;
+      }
+
       const priority = selectedIssue.priority;
       const slaHours = PRIORITY_SLA_HOURS[priority];
       const personStuck =
         selectedIssue.id === 'stuck' &&
         descTrim.toLowerCase().includes('person');
+
+      const creatorUid = currentUser ? currentUser.uid : 'public';
+      const creatorName = (currentUser ? currentUser.name : nameTrim).slice(
+        0,
+        LIMITS.displayName
+      );
 
       const docRef = await addDoc(collection(db, 'tickets'), {
         ticketNo,
@@ -220,24 +277,35 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
         personStuck,
         source: 'Customer portal',
         createdAt: serverTimestamp(),
-        createdByUid: currentUser.uid,
-        createdByName: currentUser.name.slice(0, LIMITS.displayName),
+        createdByUid: creatorUid,
+        createdByName: creatorName,
         updatedAt: serverTimestamp(),
-        updatedByName: currentUser.name.slice(0, LIMITS.displayName),
+        updatedByName: creatorName,
       });
 
-      await addDoc(collection(db, 'tickets', docRef.id, 'history'), {
-        action: 'Ticket created',
-        detail: `Submitted via customer portal · ${priority} priority`,
-        authorUid: currentUser.uid,
-        authorName: currentUser.name.slice(0, LIMITS.displayName),
-        createdAt: serverTimestamp(),
-      });
+      if (currentUser) {
+        await addDoc(collection(db, 'tickets', docRef.id, 'history'), {
+          action: 'Ticket created',
+          detail: `Submitted via customer portal · ${priority} priority`,
+          authorUid: currentUser.uid,
+          authorName: creatorName,
+          createdAt: serverTimestamp(),
+        });
+      } else {
+        setLocalReceipts(
+          saveLocalReceipt({
+            ticketNo,
+            category: selectedIssue.category,
+            createdAtIso: new Date().toISOString(),
+          })
+        );
+      }
 
       setSubmitted({
         id: docRef.id,
         ticketNo,
         isEmergency: Boolean(selectedIssue.isEmergency),
+        canOpenLive: Boolean(currentUser),
       });
       setDescription('');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -281,24 +349,40 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
             </div>
           )}
 
+          {!submitted.canOpenLive && (
+            <p className="text-xs text-[#B9C1DC] leading-relaxed">
+              Please keep your reference number{' '}
+              <span className="text-[#F2C36E] font-semibold tabular-nums">
+                {submitted.ticketNo}
+              </span>{' '}
+              handy when our team calls you.
+            </p>
+          )}
+
           <div className="flex flex-wrap items-center justify-center gap-3 pt-1">
-            <button
-              type="button"
-              onClick={() => {
-                const id = submitted.id;
-                setSubmitted(null);
-                onOpenTicket(id);
-              }}
-              className="min-h-[44px] px-6 py-2.5 rounded-[12px] bg-[#F2C36E] text-[#000B3F] font-semibold text-sm hover:bg-[#f6cf88] cursor-pointer"
-            >
-              View request
-            </button>
+            {submitted.canOpenLive && (
+              <button
+                type="button"
+                onClick={() => {
+                  const id = submitted.id;
+                  setSubmitted(null);
+                  onOpenTicket(id);
+                }}
+                className="min-h-[44px] px-6 py-2.5 rounded-[12px] bg-[#F2C36E] text-[#000B3F] font-semibold text-sm hover:bg-[#f6cf88] cursor-pointer"
+              >
+                View request
+              </button>
+            )}
             <button
               type="button"
               onClick={() => setSubmitted(null)}
-              className="min-h-[44px] px-5 py-2.5 rounded-[12px] bg-[#001A80] text-[#F4EEDF] border border-[rgba(242,195,110,0.3)] text-sm font-medium cursor-pointer"
+              className={`min-h-[44px] px-5 py-2.5 rounded-[12px] text-sm cursor-pointer ${
+                submitted.canOpenLive
+                  ? 'bg-[#001A80] text-[#F4EEDF] border border-[rgba(242,195,110,0.3)] font-medium'
+                  : 'bg-[#F2C36E] text-[#000B3F] font-semibold hover:bg-[#f6cf88]'
+              }`}
             >
-              New request
+              Submit another request
             </button>
           </div>
         </div>
@@ -531,8 +615,8 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
         </button>
       </form>
 
-      {/* Simple list of the user's requests (shown only once they have at least one) */}
-      {tickets.length > 0 && (
+      {/* Simple list of the user's requests (live when signed in; local receipts when guest) */}
+      {!isGuest && tickets.length > 0 && (
         <section aria-label="Your requests" className="space-y-3">
           <h2 className="font-display text-2xl font-bold text-[#F4EEDF]">
             Your requests
@@ -571,6 +655,45 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
                 </button>
               );
             })}
+          </div>
+        </section>
+      )}
+
+      {isGuest && localReceipts.length > 0 && (
+        <section aria-label="Recent requests on this device" className="space-y-3">
+          <div className="space-y-0.5">
+            <h2 className="font-display text-2xl font-bold text-[#F4EEDF]">
+              Recent requests on this device
+            </h2>
+            <p className="text-xs text-[#B9C1DC]">
+              Reference numbers saved on this browser for your convenience.
+            </p>
+          </div>
+          <div className="divide-y divide-[rgba(242,195,110,0.16)] rounded-[14px] bg-[#001670] border border-[rgba(242,195,110,0.25)] overflow-hidden">
+            {localReceipts.map((r, idx) => (
+              <div
+                key={`${r.ticketNo}-${idx}`}
+                className="px-4 sm:px-5 py-3.5 flex items-center justify-between gap-4"
+              >
+                <div className="min-w-0">
+                  <div className="flex flex-wrap items-center gap-x-2 text-xs text-[#B9C1DC]">
+                    <span className="font-semibold text-[#F2C36E] tabular-nums">
+                      {r.ticketNo}
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums">
+                      {formatDateTimeIN(new Date(r.createdAtIso))}
+                    </span>
+                  </div>
+                  <div className="text-sm font-medium text-[#F4EEDF] mt-0.5 truncate">
+                    {r.category}
+                  </div>
+                </div>
+                <span className="text-xs font-semibold text-[#6FD9A0] shrink-0">
+                  Sent
+                </span>
+              </div>
+            ))}
           </div>
         </section>
       )}
