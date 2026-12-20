@@ -1,0 +1,6 @@
+{
+  "name": "Peepal Service Desk",
+  "description": "Internal service desk for Peepal Elevators (Bengaluru) to log customer service tickets, track lift installation projects, and estimate lift shaft dimensions with real-time team sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

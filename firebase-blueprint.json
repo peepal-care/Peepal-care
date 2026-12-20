@@ -1,0 +1,447 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated team member profile and access role.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID matching the document ID."
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "email": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 200
+        },
+        "role": {
+          "type": "string",
+          "enum": ["admin", "member", "viewer"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "displayName", "email", "role", "createdAt", "updatedAt"]
+    },
+    "Ticket": {
+      "title": "Ticket",
+      "description": "Customer service ticket logged by Peepal Elevators staff.",
+      "type": "object",
+      "properties": {
+        "ticketNo": {
+          "type": "string",
+          "minLength": 14,
+          "maxLength": 20,
+          "pattern": "^TKT-\\d{6}-\\d{3}$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "projectId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "projectCode": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "siteAddress": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "category": {
+          "type": "string",
+          "enum": [
+            "Breakdown / lift stuck",
+            "Service request",
+            "Installation query",
+            "Door or noise issue",
+            "Billing",
+            "AMC renewal",
+            "Other"
+          ]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["Emergency", "High", "Normal", "Low"]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 3000
+        },
+        "preferredDate": {
+          "type": "string",
+          "maxLength": 10
+        },
+        "preferredTimeSlot": {
+          "type": "string",
+          "enum": ["Any time", "Morning 9–12", "Afternoon 12–4", "Evening 4–7"]
+        },
+        "technician": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "status": {
+          "type": "string",
+          "enum": [
+            "Open",
+            "Assigned",
+            "Technician on the way",
+            "In progress",
+            "Waiting for customer",
+            "Resolved",
+            "Closed"
+          ]
+        },
+        "rating": {
+          "type": "number"
+        },
+        "slaHours": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "ticketNo",
+        "customerName",
+        "phone",
+        "projectId",
+        "projectCode",
+        "siteAddress",
+        "category",
+        "priority",
+        "description",
+        "preferredDate",
+        "preferredTimeSlot",
+        "technician",
+        "status",
+        "rating",
+        "slaHours",
+        "createdAt",
+        "createdByUid",
+        "createdByName",
+        "updatedAt",
+        "updatedByName"
+      ]
+    },
+    "TicketComment": {
+      "title": "TicketComment",
+      "description": "Note or update posted inside a ticket thread.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["text", "authorUid", "authorName", "createdAt"]
+    },
+    "TicketHistory": {
+      "title": "TicketHistory",
+      "description": "Audit log entry for ticket status, assignment, or rating changes.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["action", "detail", "authorUid", "authorName", "createdAt"]
+    },
+    "Project": {
+      "title": "Project",
+      "description": "Lift installation project with 12 stages and 4 payment milestones.",
+      "type": "object",
+      "properties": {
+        "projectCode": {
+          "type": "string",
+          "minLength": 12,
+          "maxLength": 16,
+          "pattern": "^PE-\\d{4}-\\d{4}$"
+        },
+        "customerName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "siteAddress": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "liftType": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "stops": {
+          "type": "number"
+        },
+        "capacity": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "orderValue": {
+          "type": "number"
+        },
+        "projectManager": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "leadTechnician": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "stages": {
+          "type": "array",
+          "description": "Fixed list of exactly 12 installation stages."
+        },
+        "payments": {
+          "type": "array",
+          "description": "Fixed list of exactly 4 payment milestones."
+        },
+        "currentStageIndex": {
+          "type": "number"
+        },
+        "progressPercent": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "createdByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "required": [
+        "projectCode",
+        "customerName",
+        "phone",
+        "siteAddress",
+        "liftType",
+        "stops",
+        "capacity",
+        "orderValue",
+        "projectManager",
+        "leadTechnician",
+        "stages",
+        "payments",
+        "currentStageIndex",
+        "progressPercent",
+        "createdAt",
+        "createdByUid",
+        "createdByName",
+        "updatedAt",
+        "updatedByName"
+      ]
+    },
+    "ProjectUpdate": {
+      "title": "ProjectUpdate",
+      "description": "Manual or automated site progress update on a project.",
+      "type": "object",
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1500
+        },
+        "kind": {
+          "type": "string",
+          "enum": ["manual", "stage", "payment"]
+        },
+        "authorUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "authorName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["text", "kind", "authorUid", "authorName", "createdAt"]
+    },
+    "ShaftCalculatorSettings": {
+      "title": "ShaftCalculatorSettings",
+      "description": "Shared lift type dimensions and shaft clearances editable by admins.",
+      "type": "object",
+      "properties": {
+        "isSample": {
+          "type": "boolean"
+        },
+        "liftTypes": {
+          "type": "array"
+        },
+        "clearances": {
+          "type": "object"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedByUid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        }
+      },
+      "required": ["isSample", "liftTypes", "clearances", "updatedAt", "updatedByUid", "updatedByName"]
+    },
+    "Counter": {
+      "title": "Counter",
+      "description": "Atomic sequence counter for ticket numbers and project codes.",
+      "type": "object",
+      "properties": {
+        "count": {
+          "type": "number"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["count", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{uid}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Team member profiles and RBAC roles."
+    },
+    "/tickets/{ticketId}": {
+      "schema": { "$ref": "#/entities/Ticket" },
+      "description": "Customer service tickets."
+    },
+    "/tickets/{ticketId}/comments/{commentId}": {
+      "schema": { "$ref": "#/entities/TicketComment" },
+      "description": "Notes thread for a ticket."
+    },
+    "/tickets/{ticketId}/history/{historyId}": {
+      "schema": { "$ref": "#/entities/TicketHistory" },
+      "description": "Immutable timeline of status/assignment/rating changes for a ticket."
+    },
+    "/projects/{projectId}": {
+      "schema": { "$ref": "#/entities/Project" },
+      "description": "Lift installation projects."
+    },
+    "/projects/{projectId}/updates/{updateId}": {
+      "schema": { "$ref": "#/entities/ProjectUpdate" },
+      "description": "Site updates timeline for a project."
+    },
+    "/settings/{settingId}": {
+      "schema": { "$ref": "#/entities/ShaftCalculatorSettings" },
+      "description": "Shared calculator configuration (document ID: shaftCalculator)."
+    },
+    "/counters/{counterId}": {
+      "schema": { "$ref": "#/entities/Counter" },
+      "description": "Sequence counters for ticket numbers and project codes."
+    }
+  }
+}

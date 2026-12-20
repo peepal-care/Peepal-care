@@ -1,0 +1,115 @@
+@import "tailwindcss";
+
+@theme {
+  --color-navy-bg: #000B3F;
+  --color-navy-panel: #001670;
+  --color-navy-card: #001A80;
+  --color-ivory: #F4EEDF;
+  --color-muted: #B9C1DC;
+  --color-gold: #F2C36E;
+  --color-status-red: #FF7A6B;
+  --color-status-amber: #FFC266;
+  --color-status-blue: #8DB4FF;
+  --color-status-green: #6FD9A0;
+
+  --font-display: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Jost", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  color-scheme: dark;
+  --border-gold: rgba(242, 195, 110, 0.25);
+  --border-gold-strong: rgba(242, 195, 110, 0.5);
+}
+
+html,
+body {
+  background-color: #000B3F;
+  color: #F4EEDF;
+  font-family: var(--font-sans);
+  overflow-x: hidden;
+  min-height: 100%;
+}
+
+h1, h2, h3, .font-display {
+  font-family: var(--font-display);
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+/* Visible gold focus rings for keyboard navigation */
+*:focus-visible {
+  outline: 2px solid #F2C36E;
+  outline-offset: 2px;
+}
+
+/* Crisp tabular figures for metrics, prices, dimensions, dates */
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Subtle gold borders utility */
+.border-gold {
+  border-color: rgba(242, 195, 110, 0.25);
+}
+
+.border-gold-strong {
+  border-color: rgba(242, 195, 110, 0.5);
+}
+
+/* Custom subtle scrollbars */
+::-webkit-scrollbar {
+  width: 8px;
+  height: 8px;
+}
+
+::-webkit-scrollbar-track {
+  background: #000B3F;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(242, 195, 110, 0.25);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(242, 195, 110, 0.45);
+}
+
+/* Respect prefers-reduced-motion */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Date input calendar icon styling for dark navy background */
+input[type="date"]::-webkit-calendar-picker-indicator {
+  filter: invert(84%) sepia(32%) saturate(645%) hue-rotate(356deg) brightness(98%) contrast(94%);
+  cursor: pointer;
+}
+
+/* Custom mobile breakpoint helper for < 860px bottom tab bar */
+@media (max-width: 859px) {
+  .desktop-tabs {
+    display: none !important;
+  }
+  .mobile-bottom-tabs {
+    display: grid !important;
+  }
+  .main-content-pad {
+    padding-bottom: 5.5rem;
+  }
+}
+
+@media (min-width: 860px) {
+  .desktop-tabs {
+    display: flex !important;
+  }
+  .mobile-bottom-tabs {
+    display: none !important;
+  }
+}

@@ -1,0 +1,500 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Default deny catch-all safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // ===== Global Hardened Helpers =====
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isVerifiedSignedIn() {
+      return request.auth != null && request.auth.token.email_verified == true;
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerifiedSignedIn() && request.auth.token.email == 'info@peepalelevators.com';
+    }
+
+    function hasUserDoc() {
+      return exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function currentUserRole() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role;
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (isVerifiedSignedIn() && hasUserDoc() && currentUserRole() == 'admin');
+    }
+
+    function isMemberOrAdmin() {
+      return isAdmin() || (isVerifiedSignedIn() && hasUserDoc() && currentUserRole() == 'member');
+    }
+
+    function isTeamReader() {
+      return isAdmin() || (isVerifiedSignedIn() && hasUserDoc() && currentUserRole() in ['admin', 'member', 'viewer']);
+    }
+
+    function isValidRole(role) {
+      return role is string && role in ['admin', 'member', 'viewer'];
+    }
+
+    function isValidCategory(category) {
+      return category is string && category in [
+        'Breakdown / lift stuck',
+        'Service request',
+        'Installation query',
+        'Door or noise issue',
+        'Billing',
+        'AMC renewal',
+        'Other'
+      ];
+    }
+
+    function isValidPriority(priority) {
+      return priority is string && priority in ['Emergency', 'High', 'Normal', 'Low'];
+    }
+
+    function isValidTicketStatus(status) {
+      return status is string && status in [
+        'Open',
+        'Assigned',
+        'Technician on the way',
+        'In progress',
+        'Waiting for customer',
+        'Resolved',
+        'Closed'
+      ];
+    }
+
+    function isValidTimeSlot(slot) {
+      return slot is string && slot in [
+        'Any time',
+        'Morning 9–12',
+        'Afternoon 12–4',
+        'Evening 4–7'
+      ];
+    }
+
+    // ===== Entity Validation Blueprints (strict key allowlists prevent shadow fields on both create and update) =====
+
+    function isValidUserProfile(data, uid) {
+      return data.keys().hasAll(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'email', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string
+        && data.uid == uid
+        && isValidId(data.uid)
+        && data.displayName is string
+        && data.displayName.size() >= 1
+        && data.displayName.size() <= 100
+        && data.email is string
+        && data.email.size() >= 3
+        && data.email.size() <= 200
+        && isValidRole(data.role)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidTicket(data) {
+      return data.keys().hasAll([
+          'ticketNo', 'customerName', 'phone', 'projectId', 'projectCode',
+          'siteAddress', 'category', 'priority', 'description',
+          'preferredDate', 'preferredTimeSlot', 'technician', 'status',
+          'rating', 'slaHours', 'createdAt', 'createdByUid', 'createdByName',
+          'updatedAt', 'updatedByName'
+        ])
+        && data.keys().hasOnly([
+          'ticketNo', 'customerName', 'phone', 'projectId', 'projectCode',
+          'siteAddress', 'category', 'priority', 'description',
+          'preferredDate', 'preferredTimeSlot', 'technician', 'status',
+          'rating', 'slaHours', 'createdAt', 'createdByUid', 'createdByName',
+          'updatedAt', 'updatedByName'
+        ])
+        && data.ticketNo is string
+        && data.ticketNo.size() >= 14
+        && data.ticketNo.size() <= 20
+        && data.ticketNo.matches('^TKT-[0-9]{6}-[0-9]{3}$')
+        && data.customerName is string
+        && data.customerName.size() >= 1
+        && data.customerName.size() <= 120
+        && data.phone is string
+        && data.phone.size() <= 24
+        && data.projectId is string
+        && data.projectId.size() <= 128
+        && data.projectCode is string
+        && data.projectCode.size() <= 40
+        && data.siteAddress is string
+        && data.siteAddress.size() <= 300
+        && isValidCategory(data.category)
+        && isValidPriority(data.priority)
+        && data.description is string
+        && data.description.size() <= 3000
+        && data.preferredDate is string
+        && data.preferredDate.size() <= 10
+        && isValidTimeSlot(data.preferredTimeSlot)
+        && data.technician is string
+        && data.technician.size() <= 100
+        && isValidTicketStatus(data.status)
+        && data.rating is number
+        && data.rating >= 0
+        && data.rating <= 5
+        && data.slaHours is number
+        && data.slaHours in [2, 24, 72, 120]
+        && data.createdAt is timestamp
+        && data.createdByUid is string
+        && data.createdByUid.size() >= 1
+        && data.createdByUid.size() <= 128
+        && data.createdByName is string
+        && data.createdByName.size() >= 1
+        && data.createdByName.size() <= 100
+        && data.updatedAt is timestamp
+        && data.updatedByName is string
+        && data.updatedByName.size() >= 1
+        && data.updatedByName.size() <= 100;
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['text', 'authorUid', 'authorName', 'createdAt'])
+        && data.keys().hasOnly(['text', 'authorUid', 'authorName', 'createdAt'])
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 2000
+        && data.authorUid is string
+        && data.authorUid.size() >= 1
+        && data.authorUid.size() <= 128
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 100
+        && data.createdAt is timestamp;
+    }
+
+    function isValidHistoryEntry(data) {
+      return data.keys().hasAll(['action', 'detail', 'authorUid', 'authorName', 'createdAt'])
+        && data.keys().hasOnly(['action', 'detail', 'authorUid', 'authorName', 'createdAt'])
+        && data.action is string
+        && data.action.size() >= 1
+        && data.action.size() <= 120
+        && data.detail is string
+        && data.detail.size() <= 400
+        && data.authorUid is string
+        && data.authorUid.size() >= 1
+        && data.authorUid.size() <= 128
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 100
+        && data.createdAt is timestamp;
+    }
+
+    function isValidProject(data) {
+      return data.keys().hasAll([
+          'projectCode', 'customerName', 'phone', 'siteAddress', 'liftType',
+          'stops', 'capacity', 'orderValue', 'projectManager', 'leadTechnician',
+          'stages', 'payments', 'currentStageIndex', 'progressPercent',
+          'createdAt', 'createdByUid', 'createdByName', 'updatedAt', 'updatedByName'
+        ])
+        && data.keys().hasOnly([
+          'projectCode', 'customerName', 'phone', 'siteAddress', 'liftType',
+          'stops', 'capacity', 'orderValue', 'projectManager', 'leadTechnician',
+          'stages', 'payments', 'currentStageIndex', 'progressPercent',
+          'createdAt', 'createdByUid', 'createdByName', 'updatedAt', 'updatedByName'
+        ])
+        && data.projectCode is string
+        && data.projectCode.size() >= 12
+        && data.projectCode.size() <= 16
+        && data.projectCode.matches('^PE-[0-9]{4}-[0-9]{4}$')
+        && data.customerName is string
+        && data.customerName.size() >= 1
+        && data.customerName.size() <= 120
+        && data.phone is string
+        && data.phone.size() <= 24
+        && data.siteAddress is string
+        && data.siteAddress.size() <= 300
+        && data.liftType is string
+        && data.liftType.size() >= 1
+        && data.liftType.size() <= 100
+        && data.stops is number
+        && data.stops >= 2
+        && data.stops <= 30
+        && data.capacity is string
+        && data.capacity.size() >= 1
+        && data.capacity.size() <= 40
+        && data.orderValue is number
+        && data.orderValue >= 0
+        && data.orderValue <= 1000000000
+        && data.projectManager is string
+        && data.projectManager.size() <= 100
+        && data.leadTechnician is string
+        && data.leadTechnician.size() <= 100
+        && data.stages is list
+        && data.stages.size() == 12
+        && data.stages[0] is map
+        && data.payments is list
+        && data.payments.size() == 4
+        && data.payments[0] is map
+        && data.currentStageIndex is number
+        && data.currentStageIndex >= 0
+        && data.currentStageIndex <= 11
+        && data.progressPercent is number
+        && data.progressPercent >= 0
+        && data.progressPercent <= 100
+        && data.createdAt is timestamp
+        && data.createdByUid is string
+        && data.createdByUid.size() >= 1
+        && data.createdByUid.size() <= 128
+        && data.createdByName is string
+        && data.createdByName.size() >= 1
+        && data.createdByName.size() <= 100
+        && data.updatedAt is timestamp
+        && data.updatedByName is string
+        && data.updatedByName.size() >= 1
+        && data.updatedByName.size() <= 100;
+    }
+
+    function isValidProjectUpdate(data) {
+      return data.keys().hasAll(['text', 'kind', 'authorUid', 'authorName', 'createdAt'])
+        && data.keys().hasOnly(['text', 'kind', 'authorUid', 'authorName', 'createdAt'])
+        && data.text is string
+        && data.text.size() >= 1
+        && data.text.size() <= 1500
+        && data.kind is string
+        && data.kind in ['manual', 'stage', 'payment']
+        && data.authorUid is string
+        && data.authorUid.size() >= 1
+        && data.authorUid.size() <= 128
+        && data.authorName is string
+        && data.authorName.size() >= 1
+        && data.authorName.size() <= 100
+        && data.createdAt is timestamp;
+    }
+
+    function isValidShaftSettings(data) {
+      return data.keys().hasAll(['isSample', 'liftTypes', 'clearances', 'updatedAt', 'updatedByUid', 'updatedByName'])
+        && data.keys().hasOnly(['isSample', 'liftTypes', 'clearances', 'updatedAt', 'updatedByUid', 'updatedByName'])
+        && data.isSample is bool
+        && data.liftTypes is list
+        && data.liftTypes.size() >= 1
+        && data.liftTypes.size() <= 20
+        && data.liftTypes[0] is map
+        && data.clearances is map
+        && data.clearances.keys().hasAll([
+          'side', 'rail', 'rear', 'cwZone', 'cantileverRailZone',
+          'doorManual', 'doorCentre', 'doorTelescopic'
+        ])
+        && data.clearances.keys().hasOnly([
+          'side', 'rail', 'rear', 'cwZone', 'cantileverRailZone',
+          'doorManual', 'doorCentre', 'doorTelescopic'
+        ])
+        && data.clearances.side is number && data.clearances.side > 0
+        && data.clearances.rail is number && data.clearances.rail > 0
+        && data.clearances.rear is number && data.clearances.rear > 0
+        && data.clearances.cwZone is number && data.clearances.cwZone > 0
+        && data.clearances.cantileverRailZone is number && data.clearances.cantileverRailZone > 0
+        && data.clearances.doorManual is number && data.clearances.doorManual > 0
+        && data.clearances.doorCentre is number && data.clearances.doorCentre > 0
+        && data.clearances.doorTelescopic is number && data.clearances.doorTelescopic > 0
+        && data.updatedAt is timestamp
+        && data.updatedByUid is string
+        && data.updatedByUid == request.auth.uid
+        && data.updatedByName is string
+        && data.updatedByName.size() >= 1
+        && data.updatedByName.size() <= 100;
+    }
+
+    function isValidCounter(data) {
+      return data.keys().hasAll(['count', 'updatedAt'])
+        && data.keys().hasOnly(['count', 'updatedAt'])
+        && data.count is number
+        && data.count >= 1
+        && data.count <= 999999
+        && data.updatedAt is timestamp;
+    }
+
+    // ===== /users/{uid} (PII isolated: self or admin only) =====
+    match /users/{uid} {
+      allow get: if isVerifiedSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+
+      allow create: if isVerifiedSignedIn()
+        && isValidId(uid)
+        && request.auth.uid == uid
+        && isValidUserProfile(incoming(), uid)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (
+          (isBootstrappedAdmin() && incoming().role == 'admin') ||
+          (!isBootstrappedAdmin() && incoming().role == 'viewer')
+        );
+
+      allow update: if isVerifiedSignedIn()
+        && isValidId(uid)
+        && isValidUserProfile(incoming(), uid)
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && isAdmin()
+        && incoming().diff(existing()).affectedKeys().hasOnly(['role', 'updatedAt']);
+
+      allow delete: if false;
+    }
+
+    // ===== /tickets/{ticketId} =====
+    match /tickets/{ticketId} {
+      allow get: if isTeamReader() && isValidId(ticketId);
+      allow list: if isTeamReader();
+
+      allow create: if isMemberOrAdmin()
+        && isValidId(ticketId)
+        && isValidTicket(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && incoming().rating == 0;
+
+      allow update: if isMemberOrAdmin()
+        && isValidId(ticketId)
+        && isValidTicket(incoming())
+        && incoming().ticketNo == existing().ticketNo
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdByName == existing().createdByName
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt', 'updatedByName']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['technician', 'status', 'updatedAt', 'updatedByName']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['technician', 'updatedAt', 'updatedByName']) ||
+          (
+            existing().status in ['Resolved', 'Closed'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['rating', 'updatedAt', 'updatedByName'])
+          )
+        );
+
+      allow delete: if false;
+
+      match /comments/{commentId} {
+        allow get: if isTeamReader() && isValidId(ticketId) && isValidId(commentId);
+        allow list: if isTeamReader() && exists(/databases/$(database)/documents/tickets/$(ticketId));
+
+        allow create: if isMemberOrAdmin()
+          && isValidId(ticketId)
+          && isValidId(commentId)
+          && isValidComment(incoming())
+          && exists(/databases/$(database)/documents/tickets/$(ticketId))
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+
+      match /history/{historyId} {
+        allow get: if isTeamReader() && isValidId(ticketId) && isValidId(historyId);
+        allow list: if isTeamReader() && exists(/databases/$(database)/documents/tickets/$(ticketId));
+
+        allow create: if isMemberOrAdmin()
+          && isValidId(ticketId)
+          && isValidId(historyId)
+          && isValidHistoryEntry(incoming())
+          && exists(/databases/$(database)/documents/tickets/$(ticketId))
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // ===== /projects/{projectId} =====
+    match /projects/{projectId} {
+      allow get: if isTeamReader() && isValidId(projectId);
+      allow list: if isTeamReader();
+
+      allow create: if isMemberOrAdmin()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().createdByUid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isMemberOrAdmin()
+        && isValidId(projectId)
+        && isValidProject(incoming())
+        && incoming().projectCode == existing().projectCode
+        && incoming().createdAt == existing().createdAt
+        && incoming().createdByUid == existing().createdByUid
+        && incoming().createdByName == existing().createdByName
+        && incoming().updatedAt == request.time
+        && (
+          isAdmin() ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['stages', 'progressPercent', 'currentStageIndex', 'updatedAt', 'updatedByName']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['stages', 'updatedAt', 'updatedByName']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['payments', 'updatedAt', 'updatedByName'])
+        );
+
+      allow delete: if false;
+
+      match /updates/{updateId} {
+        allow get: if isTeamReader() && isValidId(projectId) && isValidId(updateId);
+        allow list: if isTeamReader() && exists(/databases/$(database)/documents/projects/$(projectId));
+
+        allow create: if isMemberOrAdmin()
+          && isValidId(projectId)
+          && isValidId(updateId)
+          && isValidProjectUpdate(incoming())
+          && exists(/databases/$(database)/documents/projects/$(projectId))
+          && incoming().authorUid == request.auth.uid
+          && incoming().createdAt == request.time;
+
+        allow update, delete: if false;
+      }
+    }
+
+    // ===== /settings/shaftCalculator (Admin-writable only) =====
+    match /settings/{settingId} {
+      allow get: if isTeamReader() && isValidId(settingId) && settingId == 'shaftCalculator';
+      allow list: if false;
+
+      allow create, update: if isAdmin()
+        && isValidId(settingId)
+        && settingId == 'shaftCalculator'
+        && isValidShaftSettings(incoming())
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    // ===== /counters/{counterId} (atomic ticket/project numbering) =====
+    match /counters/{counterId} {
+      allow get: if isMemberOrAdmin() && isValidId(counterId);
+      allow list: if false;
+
+      allow create: if isMemberOrAdmin()
+        && isValidId(counterId)
+        && counterId.matches('^(ticket_[0-9]{6}|project_[0-9]{4})$')
+        && isValidCounter(incoming())
+        && incoming().count == 1
+        && incoming().updatedAt == request.time;
+
+      allow update: if isMemberOrAdmin()
+        && isValidId(counterId)
+        && counterId.matches('^(ticket_[0-9]{6}|project_[0-9]{4})$')
+        && isValidCounter(incoming())
+        && incoming().count == existing().count + 1
+        && incoming().updatedAt == request.time;
+
+      allow delete: if false;
+    }
+  }
+}

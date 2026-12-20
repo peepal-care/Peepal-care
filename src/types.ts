@@ -1,0 +1,580 @@
+import { Timestamp } from 'firebase/firestore';
+
+export type UserRole = 'admin' | 'member' | 'viewer';
+
+export interface UserProfile {
+  uid: string;
+  displayName: string;
+  email: string;
+  role: UserRole;
+  createdAt?: Timestamp | null;
+  updatedAt?: Timestamp | null;
+}
+
+export const TICKET_CATEGORIES = [
+  'Breakdown / lift stuck',
+  'Service request',
+  'Installation query',
+  'Door or noise issue',
+  'Billing',
+  'AMC renewal',
+  'Other',
+] as const;
+export type TicketCategory = (typeof TICKET_CATEGORIES)[number];
+
+export const TICKET_PRIORITIES = ['Emergency', 'High', 'Normal', 'Low'] as const;
+export type TicketPriority = (typeof TICKET_PRIORITIES)[number];
+
+export const PRIORITY_SLA_HOURS: Record<TicketPriority, number> = {
+  Emergency: 2,
+  High: 24,
+  Normal: 72,
+  Low: 120,
+};
+
+export const PRIORITY_RANK: Record<TicketPriority, number> = {
+  Emergency: 0,
+  High: 1,
+  Normal: 2,
+  Low: 3,
+};
+
+export const TICKET_STATUSES = [
+  'Open',
+  'Assigned',
+  'Technician on the way',
+  'In progress',
+  'Waiting for customer',
+  'Resolved',
+  'Closed',
+] as const;
+export type TicketStatus = (typeof TICKET_STATUSES)[number];
+
+export const OPEN_TICKET_STATUSES: TicketStatus[] = [
+  'Open',
+  'Assigned',
+  'Technician on the way',
+  'In progress',
+  'Waiting for customer',
+];
+
+export const TIME_SLOTS = [
+  'Any time',
+  'Morning 9–12',
+  'Afternoon 12–4',
+  'Evening 4–7',
+] as const;
+export type TimeSlot = (typeof TIME_SLOTS)[number];
+
+export const PROJECT_STAGES = [
+  'Enquiry received',
+  'Site survey done',
+  'Quotation shared',
+  'Order confirmed and advance received',
+  'GA drawing approved',
+  'Stage 1 material dispatched',
+  'Stage 2 material dispatched',
+  'Stage 3 material dispatched',
+  'Installation in progress',
+  'Testing and commissioning',
+  'Handover and licence support',
+  'Warranty / AMC active',
+] as const;
+
+export const PAYMENT_STATUSES = ['Due', 'Invoiced', 'Paid'] as const;
+export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+
+export const DOOR_TYPES = [
+  'Automatic centre opening',
+  'Automatic telescopic',
+  'Manual swing',
+] as const;
+export type DoorType = (typeof DOOR_TYPES)[number];
+
+export const DOOR_WIDTHS = [700, 800, 900] as const;
+export type DoorWidth = (typeof DOOR_WIDTHS)[number];
+
+export type CounterweightPosition = 'Rear' | 'Side';
+
+export interface Ticket {
+  id: string;
+  ticketNo: string;
+  customerName: string;
+  phone: string;
+  projectId: string;
+  projectCode: string;
+  siteAddress: string;
+  category: TicketCategory;
+  priority: TicketPriority;
+  description: string;
+  preferredDate: string;
+  preferredTimeSlot: TimeSlot;
+  technician: string;
+  status: TicketStatus;
+  rating: number;
+  slaHours: number;
+  createdAt?: Timestamp | null;
+  createdByUid: string;
+  createdByName: string;
+  updatedAt?: Timestamp | null;
+  updatedByName: string;
+}
+
+export interface TicketComment {
+  id: string;
+  text: string;
+  authorUid: string;
+  authorName: string;
+  createdAt?: Timestamp | null;
+}
+
+export interface TicketHistoryItem {
+  id: string;
+  action: string;
+  detail: string;
+  authorUid: string;
+  authorName: string;
+  createdAt?: Timestamp | null;
+}
+
+export interface ProjectStage {
+  index: number;
+  name: string;
+  done: boolean;
+  doneDate: string;
+  plannedDate: string;
+}
+
+export interface PaymentMilestone {
+  key: string;
+  label: string;
+  percent: number;
+  amount: number;
+  dueDate: string;
+  status: PaymentStatus;
+}
+
+export interface Project {
+  id: string;
+  projectCode: string;
+  customerName: string;
+  phone: string;
+  siteAddress: string;
+  liftType: string;
+  stops: number;
+  capacity: string;
+  orderValue: number;
+  projectManager: string;
+  leadTechnician: string;
+  stages: ProjectStage[];
+  payments: PaymentMilestone[];
+  currentStageIndex: number;
+  progressPercent: number;
+  createdAt?: Timestamp | null;
+  createdByUid: string;
+  createdByName: string;
+  updatedAt?: Timestamp | null;
+  updatedByName: string;
+}
+
+export interface ProjectUpdate {
+  id: string;
+  text: string;
+  kind: 'manual' | 'stage' | 'payment';
+  authorUid: string;
+  authorName: string;
+  createdAt?: Timestamp | null;
+}
+
+export interface CapacitySize {
+  label: string;
+  width: number;
+  depth: number;
+}
+
+export interface LiftTypeConfig {
+  id: string;
+  name: string;
+  pit: number;
+  overhead: number;
+  machineRoom: boolean;
+  hasCounterweight: boolean;
+  isCantilever?: boolean;
+  capacities: CapacitySize[];
+}
+
+export interface ClearancesConfig {
+  side: number;
+  rail: number;
+  rear: number;
+  cwZone: number;
+  cantileverRailZone: number;
+  doorManual: number;
+  doorCentre: number;
+  doorTelescopic: number;
+}
+
+export interface ShaftCalculatorSettings {
+  isSample: boolean;
+  liftTypes: LiftTypeConfig[];
+  clearances: ClearancesConfig;
+  updatedAt?: Timestamp | null;
+  updatedByUid?: string;
+  updatedByName?: string;
+}
+
+// Blueprint-synced field limits
+export const LIMITS = {
+  displayName: 100,
+  customerName: 120,
+  phone: 24,
+  siteAddress: 300,
+  description: 3000,
+  technician: 100,
+  commentText: 2000,
+  updateText: 1500,
+  ticketNoPattern: /^TKT-\d{6}-\d{3}$/,
+  projectCodePattern: /^PE-\d{4}-\d{4}$/,
+} as const;
+
+export const SAMPLE_CLEARANCES: ClearancesConfig = {
+  side: 100,
+  rail: 150,
+  rear: 150,
+  cwZone: 260,
+  cantileverRailZone: 260,
+  doorManual: 120,
+  doorCentre: 200,
+  doorTelescopic: 230,
+};
+
+export const SAMPLE_LIFT_TYPES: LiftTypeConfig[] = [
+  {
+    id: 'home-mrl-gearless',
+    name: 'Home lift (MRL gearless)',
+    pit: 150,
+    overhead: 2800,
+    machineRoom: false,
+    hasCounterweight: true,
+    capacities: [
+      { label: '2p', width: 700, depth: 900 },
+      { label: '3p', width: 800, depth: 1000 },
+      { label: '4p', width: 900, depth: 1100 },
+      { label: '6p', width: 1000, depth: 1250 },
+    ],
+  },
+  {
+    id: 'home-belt-drive',
+    name: 'Home lift (belt drive, single phase)',
+    pit: 150,
+    overhead: 2700,
+    machineRoom: false,
+    hasCounterweight: true,
+    capacities: [
+      { label: '2p', width: 700, depth: 900 },
+      { label: '3p', width: 800, depth: 1000 },
+      { label: '4p', width: 900, depth: 1100 },
+      { label: '6p', width: 1000, depth: 1250 },
+    ],
+  },
+  {
+    id: 'hydraulic-home',
+    name: 'Hydraulic home lift',
+    pit: 150,
+    overhead: 2600,
+    machineRoom: false,
+    hasCounterweight: false,
+    capacities: [
+      { label: '2p', width: 700, depth: 900 },
+      { label: '3p', width: 800, depth: 1000 },
+      { label: '4p', width: 900, depth: 1100 },
+      { label: '6p', width: 1000, depth: 1250 },
+    ],
+  },
+  {
+    id: 'cantilever-lift',
+    name: 'Cantilever lift',
+    pit: 200,
+    overhead: 2900,
+    machineRoom: false,
+    hasCounterweight: false,
+    isCantilever: true,
+    capacities: [
+      { label: '2p', width: 700, depth: 900 },
+      { label: '3p', width: 800, depth: 1000 },
+      { label: '4p', width: 900, depth: 1100 },
+      { label: '6p', width: 1000, depth: 1250 },
+    ],
+  },
+  {
+    id: 'passenger-mrl',
+    name: 'Passenger lift (MRL)',
+    pit: 1200,
+    overhead: 3800,
+    machineRoom: false,
+    hasCounterweight: true,
+    capacities: [
+      { label: '6p', width: 1000, depth: 1250 },
+      { label: '8p', width: 1100, depth: 1400 },
+      { label: '10p', width: 1350, depth: 1400 },
+      { label: '13p', width: 1100, depth: 2100 },
+    ],
+  },
+  {
+    id: 'goods-lift',
+    name: 'Goods lift',
+    pit: 1400,
+    overhead: 4200,
+    machineRoom: true,
+    hasCounterweight: true,
+    capacities: [
+      { label: '500kg', width: 1100, depth: 1400 },
+      { label: '1000kg', width: 1500, depth: 1800 },
+      { label: '1500kg', width: 1800, depth: 2200 },
+      { label: '2000kg', width: 2000, depth: 2500 },
+    ],
+  },
+];
+
+export const DEFAULT_CALCULATOR_SETTINGS: ShaftCalculatorSettings = {
+  isSample: true,
+  liftTypes: SAMPLE_LIFT_TYPES,
+  clearances: SAMPLE_CLEARANCES,
+};
+
+// ===== Formatting helpers (Indian locale) =====
+
+export function formatINR(amount: number): string {
+  const safe = Number.isFinite(amount) ? Math.round(amount) : 0;
+  return `₹${safe.toLocaleString('en-IN')}`;
+}
+
+export function formatNumberIN(value: number): string {
+  const safe = Number.isFinite(value) ? Math.round(value) : 0;
+  return safe.toLocaleString('en-IN');
+}
+
+export function toDate(value: Timestamp | Date | null | undefined): Date | null {
+  if (!value) return null;
+  if (value instanceof Date) return value;
+  if (typeof (value as Timestamp).toDate === 'function') {
+    return (value as Timestamp).toDate();
+  }
+  return null;
+}
+
+export function formatDateIN(value: Timestamp | Date | string | null | undefined): string {
+  if (!value) return '—';
+  let date: Date | null = null;
+  if (typeof value === 'string') {
+    if (!value.trim()) return '—';
+    const parts = value.split('-');
+    if (parts.length === 3) {
+      date = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+    } else {
+      date = new Date(value);
+    }
+  } else {
+    date = toDate(value);
+  }
+  if (!date || Number.isNaN(date.getTime())) return '—';
+  return date.toLocaleDateString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  });
+}
+
+export function formatTimeIN(value: Timestamp | Date | null | undefined): string {
+  const date = toDate(value);
+  if (!date || Number.isNaN(date.getTime())) return '';
+  return date
+    .toLocaleTimeString('en-IN', {
+      hour: 'numeric',
+      minute: '2-digit',
+      hour12: true,
+    })
+    .toLowerCase();
+}
+
+export function formatDateTimeIN(value: Timestamp | Date | null | undefined): string {
+  const date = toDate(value);
+  if (!date || Number.isNaN(date.getTime())) return 'Just now';
+  return `${formatDateIN(date)}, ${formatTimeIN(date)}`;
+}
+
+export function todayISODate(): string {
+  const d = new Date();
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+export function getTicketNoPrefix(): string {
+  const d = new Date();
+  const yy = String(d.getFullYear()).slice(-2);
+  const mm = String(d.getMonth() + 1).padStart(2, '0');
+  const dd = String(d.getDate()).padStart(2, '0');
+  return `${yy}${mm}${dd}`;
+}
+
+export function isOpenStatus(status: TicketStatus): boolean {
+  return status !== 'Resolved' && status !== 'Closed';
+}
+
+export interface SlaInfo {
+  isPast: boolean;
+  hoursRemaining: number;
+  hoursOverdue: number;
+  label: string;
+}
+
+export function computeTicketSla(ticket: Ticket, nowMs: number): SlaInfo {
+  const created = toDate(ticket.createdAt);
+  const baseMs = created ? created.getTime() : nowMs;
+  const dueMs = baseMs + (ticket.slaHours || PRIORITY_SLA_HOURS[ticket.priority]) * 3600 * 1000;
+  const diffMs = dueMs - nowMs;
+
+  if (diffMs >= 0) {
+    const totalMins = Math.ceil(diffMs / 60000);
+    if (totalMins < 60) {
+      return {
+        isPast: false,
+        hoursRemaining: totalMins / 60,
+        hoursOverdue: 0,
+        label: `SLA in ${totalMins}m`,
+      };
+    }
+    const hrs = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    const text = mins > 0 && hrs < 24 ? `${hrs}h ${mins}m` : `${hrs} h`;
+    return {
+      isPast: false,
+      hoursRemaining: totalMins / 60,
+      hoursOverdue: 0,
+      label: `SLA in ${text}`,
+    };
+  }
+
+  const overdueMins = Math.floor(Math.abs(diffMs) / 60000);
+  if (overdueMins < 60) {
+    return {
+      isPast: true,
+      hoursRemaining: 0,
+      hoursOverdue: overdueMins / 60,
+      label: `Past SLA by ${Math.max(1, overdueMins)}m`,
+    };
+  }
+  const hrs = Math.floor(overdueMins / 60);
+  if (hrs >= 48) {
+    const days = Math.floor(hrs / 24);
+    return {
+      isPast: true,
+      hoursRemaining: 0,
+      hoursOverdue: overdueMins / 60,
+      label: `Past SLA by ${days}d ${hrs % 24}h`,
+    };
+  }
+  const mins = overdueMins % 60;
+  const text = mins > 0 && hrs < 24 ? `${hrs}h ${mins}m` : `${hrs}h`;
+  return {
+    isPast: true,
+    hoursRemaining: 0,
+    hoursOverdue: overdueMins / 60,
+    label: `Past SLA by ${text}`,
+  };
+}
+
+export function isValidPhoneOptional(phone: string): boolean {
+  const trimmed = phone.trim();
+  if (!trimmed) return true;
+  const digits = trimmed.replace(/\D/g, '');
+  return digits.length >= 10 && trimmed.length <= LIMITS.phone;
+}
+
+export function sanitizeTelHref(phone: string): string {
+  const cleaned = phone.replace(/[^\d+]/g, '');
+  return `tel:${cleaned}`;
+}
+
+export function createInitialStages(): ProjectStage[] {
+  const today = todayISODate();
+  return PROJECT_STAGES.map((name, index) => ({
+    index,
+    name,
+    done: index === 0,
+    doneDate: index === 0 ? today : '',
+    plannedDate: '',
+  }));
+}
+
+export function createPaymentMilestones(orderValue: number): PaymentMilestone[] {
+  const total = Math.max(0, Math.round(orderValue));
+  const p1 = Math.round(total * 0.4);
+  const p2 = Math.round(total * 0.3);
+  const p3 = Math.round(total * 0.25);
+  const p4 = total - (p1 + p2 + p3); // last takes rounding remainder
+  return [
+    { key: 'advance', label: 'Advance with order', percent: 40, amount: p1, dueDate: '', status: 'Due' },
+    { key: 'stage2', label: 'Before Stage 2 dispatch', percent: 30, amount: p2, dueDate: '', status: 'Due' },
+    { key: 'stage3', label: 'Before Stage 3 dispatch', percent: 25, amount: p3, dueDate: '', status: 'Due' },
+    { key: 'handover', label: 'On handover', percent: 5, amount: p4, dueDate: '', status: 'Due' },
+  ];
+}
+
+export function computeProjectProgress(stages: ProjectStage[]): {
+  doneCount: number;
+  progressPercent: number;
+  currentStageIndex: number;
+} {
+  const doneCount = stages.filter((s) => s.done).length;
+  const progressPercent = Math.round((doneCount / stages.length) * 100);
+  const firstUndone = stages.findIndex((s) => !s.done);
+  const currentStageIndex = firstUndone === -1 ? stages.length - 1 : firstUndone;
+  return { doneCount, progressPercent, currentStageIndex };
+}
+
+export function csvCell(value: string | number | null | undefined): string {
+  const raw = String(value ?? '');
+  // Guard against spreadsheet formula injection
+  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  return `"${safe.replace(/"/g, '""')}"`;
+}
+
+export function formatCapacityLabel(label: string): string {
+  if (/^\d+p$/i.test(label)) {
+    const n = label.slice(0, -1);
+    return `${n} person${n === '1' ? '' : 's'}`;
+  }
+  return label;
+}
+
+export function statusToneClasses(status: TicketStatus): { text: string; bg: string; border: string } {
+  switch (status) {
+    case 'Open':
+      return { text: 'text-[#FFC266]', bg: 'bg-[#FFC266]/12', border: 'border-[#FFC266]/35' };
+    case 'Assigned':
+    case 'Technician on the way':
+    case 'In progress':
+      return { text: 'text-[#8DB4FF]', bg: 'bg-[#8DB4FF]/12', border: 'border-[#8DB4FF]/35' };
+    case 'Waiting for customer':
+      return { text: 'text-[#FFC266]', bg: 'bg-[#FFC266]/12', border: 'border-[#FFC266]/35' };
+    case 'Resolved':
+    case 'Closed':
+      return { text: 'text-[#6FD9A0]', bg: 'bg-[#6FD9A0]/12', border: 'border-[#6FD9A0]/35' };
+  }
+}
+
+export function priorityToneClasses(priority: TicketPriority): { text: string; bg: string; border: string } {
+  switch (priority) {
+    case 'Emergency':
+      return { text: 'text-[#FF7A6B]', bg: 'bg-[#FF7A6B]/14', border: 'border-[#FF7A6B]/45' };
+    case 'High':
+      return { text: 'text-[#FFC266]', bg: 'bg-[#FFC266]/12', border: 'border-[#FFC266]/35' };
+    case 'Normal':
+      return { text: 'text-[#8DB4FF]', bg: 'bg-[#8DB4FF]/12', border: 'border-[#8DB4FF]/35' };
+    case 'Low':
+      return { text: 'text-[#B9C1DC]', bg: 'bg-[#B9C1DC]/10', border: 'border-[#B9C1DC]/25' };
+  }
+}
